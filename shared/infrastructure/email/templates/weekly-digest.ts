@@ -3,7 +3,7 @@
  * Sent every week with summary of applications and upcoming deadlines
  */
 
-import { baseTemplate } from './base';
+import { baseTemplate, escapeHtml } from './base';
 import { WeeklyDigestEmailData } from '../types';
 import { signUnsubscribeToken } from '../unsubscribe-token';
 
@@ -25,11 +25,11 @@ export const weeklyDigestEmailTemplate = (
         .map(
           (app) => `
       <div class="card">
-        <div class="card-title">${app.title}</div>
-        <div class="card-meta">${app.company}</div>
+        <div class="card-title">${escapeHtml(app.title)}</div>
+        <div class="card-meta">${escapeHtml(app.company)}</div>
         <p style="margin: 0; font-size: 12px;">
-          <span class="status-badge status-${app.status.toLowerCase().replace(/ /g, '_')}">
-            ${app.status}
+          <span class="status-badge status-${escapeHtml(app.status.toLowerCase().replace(/ /g, '_'))}">
+            ${escapeHtml(app.status)}
           </span>
           &nbsp;&nbsp;Updated ${new Date(app.updatedAt).toLocaleDateString()}
         </p>
@@ -50,8 +50,8 @@ export const weeklyDigestEmailTemplate = (
         .map(
           (deadline) => `
       <div class="card">
-        <div class="card-title">${deadline.title}</div>
-        <div class="card-meta">${deadline.company}</div>
+        <div class="card-title">${escapeHtml(deadline.title)}</div>
+        <div class="card-meta">${escapeHtml(deadline.company)}</div>
         <p style="margin: 0; font-size: 12px;">
           <strong>Deadline:</strong> ${deadline.deadline.toLocaleDateString()}<br>
           <strong style="color: ${deadline.daysUntil <= 3 ? '#dc2626' : '#f97316'
@@ -69,7 +69,7 @@ export const weeklyDigestEmailTemplate = (
   const content = `
     <h2>Your Weekly Summary 📊</h2>
 
-    <p>Hi ${data.userName},</p>
+    <p>Hi ${escapeHtml(data.userName)},</p>
 
     <p>
       Here's a quick summary of your job and scholarship applications for the week of <strong>${weekRange}</strong>.

@@ -158,7 +158,9 @@ export const renderResumeHTML = ({
     docSettings,
     density = 'standard',
 }: RenderOpts): string => {
-    const bodyHTML = generateHTML(contentJson, renderExtensions)
+    // templateId is caller-supplied and lands in a class attribute; only accept known templates.
+    if (!Object.prototype.hasOwnProperty.call(templateStyles, templateId)) templateId = 'modern'
+    const bodyHTML = generateHTML(sanitizeContent(contentJson), renderExtensions)
     const densityStyles = density === 'compact'
         ? `.resume-page { zoom: 0.94; }`
         : density === 'tight'
@@ -179,6 +181,34 @@ ${bodyHTML}
 </div>
 </body>
 </html>`
+}
+
+const SAFE_FONT_SIZE = /^\d{1,3}(\.\d{1,2})?(pt|px|em|rem|%)$/
+const SAFE_FONT_FAMILY = /^[\w\s,'"-]{1,120}$/
+
+/**
+ * Text-style attributes are written verbatim into inline `style` attributes that the
+ * server-side Chromium renders, so a value like `1px;background:url(http://internal/)`
+ * would make the renderer fetch arbitrary URLs. Drop any value that is not a plain size
+ * or font name.
+ */
+function sanitizeContent(node: JSONContent): JSONContent {
+    const marks = node.marks?.map(mark => {
+        if (mark.type !== 'textStyle' || !mark.attrs) return mark
+        const attrs = { ...mark.attrs }
+        if (attrs.fontSize != null && !(typeof attrs.fontSize === 'string' && SAFE_FONT_SIZE.test(attrs.fontSize))) {
+            attrs.fontSize = null
+        }
+        if (attrs.fontFamily != null && !(typeof attrs.fontFamily === 'string' && SAFE_FONT_FAMILY.test(attrs.fontFamily))) {
+            attrs.fontFamily = null
+        }
+        return { ...mark, attrs }
+    })
+    return {
+        ...node,
+        ...(marks ? { marks } : {}),
+        ...(node.content ? { content: node.content.map(sanitizeContent) } : {}),
+    }
 }
 
 const escapeHtml = (str: string) =>

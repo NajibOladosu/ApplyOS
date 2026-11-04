@@ -4,7 +4,7 @@ import { createClient } from '@/shared/db/supabase/server'
 import { parseJobPosting } from '@/shared/infrastructure/ai'
 import { AIRateLimitError } from '@/shared/infrastructure/ai/model-manager'
 import { rateLimitMiddleware, RATE_LIMITS } from '@/lib/middleware/rate-limit'
-import { isPublicHttpUrl } from '@/lib/security/url-validator'
+import { fetchPublicUrl, isPublicHttpUrl } from '@/lib/security/url-validator'
 import { htmlToText } from '@/lib/parsing/html-to-text'
 import { MAX_LENGTHS } from '@/lib/validation'
 
@@ -68,25 +68,23 @@ export async function POST(request: NextRequest) {
 
       let html: string
       try {
-        // CodeQL [js/request-forgery]: URL validated by isPublicHttpUrl (protocol +
-        // literal-hostname + DNS-resolution checks) AND the inline barrier above before fetch.
-        const response = await fetch(reparsed.href, {
-          redirect: 'error',
+        // fetchPublicUrl re-validates every resolved address at connect time (no DNS
+        // rebinding window), does not follow redirects, and caps the body size.
+        const response = await fetchPublicUrl(reparsed.href, {
           headers: {
             'User-Agent':
               'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
           },
-          signal: AbortSignal.timeout(10000),
         })
-        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`)
-        const contentType = response.headers.get('content-type')
+        if (response.status < 200 || response.status >= 300) throw new Error(`HTTP error! status: ${response.status}`)
+        const contentType = response.contentType
         if (!contentType || !contentType.includes('text/html')) {
           return NextResponse.json(
             { error: 'URL does not point to an HTML page. Paste the job description instead.' },
             { status: 400 }
           )
         }
-        html = await response.text()
+        html = response.body
       } catch (error) {
         console.error('Apply kit fetch error:', error)
         return NextResponse.json(

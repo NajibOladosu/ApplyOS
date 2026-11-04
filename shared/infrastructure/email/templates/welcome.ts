@@ -3,7 +3,7 @@
  * Sent when a new user signs up
  */
 
-import { baseTemplate } from './base';
+import { baseTemplate, escapeHtml } from './base';
 import { WelcomeEmailData } from '../types';
 import { signUnsubscribeToken } from '../unsubscribe-token';
 
@@ -13,7 +13,7 @@ export const welcomeEmailTemplate = (data: WelcomeEmailData, appUrl: string) => 
     category: 'all',
   })}`;
   const content = `
-    <h2>Welcome to ApplyOS, ${data.userName}! 👋</h2>
+    <h2>Welcome to ApplyOS, ${escapeHtml(data.userName)}! 👋</h2>
 
     <p>
       We're excited to have you on board. ApplyOS is your AI-powered assistant for managing

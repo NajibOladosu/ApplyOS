@@ -3,7 +3,7 @@
  * Sent to admin when a user submits feedback
  */
 
-import { baseTemplate } from './base';
+import { baseTemplate, escapeHtml } from './base';
 
 export interface FeedbackNotificationData {
   userEmail: string;
@@ -45,16 +45,16 @@ export const feedbackNotificationTemplate = (data: FeedbackNotificationData, app
     </p>
 
     <div class="card">
-      <div class="card-title">From: ${data.userName}</div>
-      <div class="card-meta">${data.userEmail}</div>
+      <div class="card-title">From: ${escapeHtml(data.userName)}</div>
+      <div class="card-meta">${escapeHtml(data.userEmail)}</div>
       <div style="margin-bottom: 12px;">
         <span class="status-badge" style="background-color: ${badgeColor}; color: ${textColor};">
           ${label}
         </span>
       </div>
-      <div class="card-title" style="margin-bottom: 12px;">${data.title}</div>
+      <div class="card-title" style="margin-bottom: 12px;">${escapeHtml(data.title)}</div>
       <div style="color: #4b5563; line-height: 1.6; white-space: pre-wrap;">
-        ${data.description}
+        ${escapeHtml(data.description)}
       </div>
       <div class="card-meta" style="margin-top: 16px;">
         Submitted on ${data.submittedAt.toLocaleString()}

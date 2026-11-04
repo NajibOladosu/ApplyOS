@@ -3,7 +3,7 @@
  * Sent when applications have upcoming deadlines
  */
 
-import { baseTemplate } from './base';
+import { baseTemplate, escapeHtml } from './base';
 import { DeadlineReminderEmailData } from '../types';
 import { signUnsubscribeToken } from '../unsubscribe-token';
 
@@ -33,8 +33,8 @@ export const deadlineReminderEmailTemplate = (
     .map(
       (app) => `
     <div class="card">
-      <div class="card-title">${app.title}</div>
-      <div class="card-meta">${app.company}</div>
+      <div class="card-title">${escapeHtml(app.title)}</div>
+      <div class="card-meta">${escapeHtml(app.company)}</div>
       <p style="margin-bottom: 12px; font-size: 13px;">
         <strong>Deadline:</strong> ${app.deadline.toLocaleDateString()}<br>
         <strong style="color: ${getUrgencyColor(app.daysUntil)};">
@@ -54,7 +54,7 @@ export const deadlineReminderEmailTemplate = (
   const content = `
     <h2>Upcoming Application Deadlines ⏰</h2>
 
-    <p>Hi ${data.userName},</p>
+    <p>Hi ${escapeHtml(data.userName)},</p>
 
     <p>
       You have <strong>${data.applications.length}</strong> application${data.applications.length !== 1 ? 's' : ''

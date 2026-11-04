@@ -75,6 +75,14 @@ export async function POST(req: NextRequest) {
         try {
             const { PDFDocument } = await import("pdf-lib")
             const page = await browser.newPage()
+            // The document is self-contained: no scripts and no network access, so
+            // user-controlled content can never make the renderer reach other hosts.
+            await page.setJavaScriptEnabled(false)
+            await page.setRequestInterception(true)
+            page.on("request", request => {
+                if (request.url().startsWith("data:")) request.continue()
+                else request.abort()
+            })
             await page.emulateMediaType("print")
             let pdf: Uint8Array | null = null
             let pageCount = 0
@@ -108,7 +116,10 @@ export async function POST(req: NextRequest) {
 
             if (!pdf) throw new Error("PDF renderer returned no output")
 
-            const safeName = (fileName ?? "resume").replace(/\.[^.]+$/, "")
+            const safeName = (typeof fileName === "string" ? fileName : "resume")
+                .replace(/\.[^.]+$/, "")
+                .replace(/[^\w .-]/g, "_")
+                .slice(0, 100) || "resume"
             return new NextResponse(pdf as unknown as BodyInit, {
                 status: 200,
                 headers: {
