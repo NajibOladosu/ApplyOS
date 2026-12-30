@@ -2,6 +2,12 @@ import Image from "next/image"
 import Link from "next/link"
 import { Github, Twitter } from "lucide-react"
 
+const DIRECTORIES = [
+  { name: "Fazier", href: "https://fazier.com/", logo: "/directories/fazier.svg" },
+  { name: "ToolPilot", href: "https://www.toolpilot.ai/", logo: "/directories/toolpilot.svg" },
+  { name: "Dang.ai", href: "https://dang.ai" },
+]
+
 const COLUMNS = [
   {
     title: "Product",
@@ -73,6 +79,19 @@ export function MarketingFooter() {
                 <Twitter className="h-4 w-4" />
               </a>
             </div>
+            <nav aria-label="Product directories" className="mt-5 flex flex-wrap gap-2">
+              {DIRECTORIES.map(({ name, href, logo }) => (
+                <a
+                  key={name}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-9 items-center justify-center rounded-lg border border-border/70 bg-white px-2.5 text-sm font-semibold text-zinc-900 hover:border-primary focus-visible:outline-primary"
+                >
+                  {logo ? <Image src={logo} alt={name} width={72} height={20} unoptimized /> : name}
+                </a>
+              ))}
+            </nav>
           </div>
 
           {COLUMNS.map((col) => (
