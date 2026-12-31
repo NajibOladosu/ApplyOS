@@ -108,7 +108,7 @@ export async function POST(req: NextRequest) {
       }
     }
   } else {
-    const fallback = await getAnalyzedDocuments()
+    const fallback = await getAnalyzedDocuments(supabase)
     if (fallback.length > 0) {
       const c = buildContextFromDocument(fallback[0])
       if (c.resume) context.resume = c.resume

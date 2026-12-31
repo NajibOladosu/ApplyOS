@@ -157,7 +157,7 @@ export async function POST(req: NextRequest) {
     } else {
       // Fallback: use the most recent analyzed document
       console.log("No selected documents, using fallback to most recent analyzed document")
-      const analyzedDocs = await getAnalyzedDocuments()
+      const analyzedDocs = await getAnalyzedDocuments(supabase)
       console.log("Analyzed documents available:", analyzedDocs.length)
       if (analyzedDocs.length > 0) {
         const fallbackContext = buildContextFromDocument(analyzedDocs[0])

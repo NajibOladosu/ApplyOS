@@ -81,7 +81,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Get questions for this session
-        let questions = await getQuestionsForSession(sessionId)
+        let questions = await getQuestionsForSession(sessionId, supabase)
         console.log(`Found ${questions.length} questions for session ${sessionId}`)
 
         if (questions.length === 0) {
@@ -345,6 +345,10 @@ async function handleRespond(session: InterviewSession, manager: ConversationMan
         }
     }
 
+    // `state` is a snapshot from before moveToNextQuestion(), so read the new index
+    // from the manager. The stored questionNumber is what loadState() resumes from.
+    const questionNumber = manager.getState().currentQuestionIndex + 1
+
     // Ask next question
     const nextQuestion = manager.getCurrentQuestion()
     if (!nextQuestion) {
@@ -361,14 +365,14 @@ async function handleRespond(session: InterviewSession, manager: ConversationMan
         await manager.addTurn('ai', questionText, {
             type: 'question',
             questionId: nextQuestion.id,
-            questionNumber: state.currentQuestionIndex + 1,
+            questionNumber,
         })
 
         return new Response(
             JSON.stringify({
                 type: 'question',
                 content: questionText,
-                questionNumber: state.currentQuestionIndex + 1,
+                questionNumber,
                 totalQuestions: state.questions.length,
                 state: manager.getState(),
             }),

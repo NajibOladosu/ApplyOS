@@ -29,6 +29,7 @@ describe('AI connection settings against Supabase', () => {
         getAll: () => [{ name: cookieName, value: cookieValue }],
         set: () => {},
       }),
+      headers: () => Promise.resolve(new Headers()),
     }))
     vi.resetModules()
 

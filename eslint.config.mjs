@@ -10,6 +10,8 @@ const eslintConfig = [
       ".remember/**",
       "node_modules/**",
       "extension/**",
+      "mcp/dist/**",
+      "mcp/node_modules/**",
       "supabase/functions/**",
       "coverage/**",
       "public/**/*.min.*",

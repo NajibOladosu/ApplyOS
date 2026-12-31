@@ -6,8 +6,11 @@ import type { ConversationTurn, ConversationTurnMetadata, InterviewQuestion } fr
 // CONVERSATION TURNS
 // ============================================================================
 
-export async function getConversationTurns(sessionId: string): Promise<ConversationTurn[]> {
-    const supabase = createClient()
+export async function getConversationTurns(
+    sessionId: string,
+    supabaseClient?: SupabaseClient
+): Promise<ConversationTurn[]> {
+    const supabase = supabaseClient || createClient()
     const { data, error } = await supabase
         .from('conversation_turns')
         .select('*')
@@ -100,7 +103,7 @@ export class ConversationManager {
 
     async loadState(): Promise<void> {
         // Load existing turns
-        const turns = await getConversationTurns(this.state.sessionId)
+        const turns = await getConversationTurns(this.state.sessionId, this.supabase)
         this.state.turns = turns
 
         // Reconstruct state from turns

@@ -1,9 +1,10 @@
 import { createClient } from "@/shared/db/supabase/client"
+import type { SupabaseClient } from "@supabase/supabase-js"
 import type { Document } from "@/types/database"
 import type { ParsedDocument } from "@/shared/infrastructure/ai"
 
-export async function getDocuments() {
-  const supabase = createClient()
+export async function getDocuments(supabaseClient?: SupabaseClient) {
+  const supabase = supabaseClient || createClient()
   const { data, error } = await supabase
     .from("documents")
     .select("*")
@@ -16,9 +17,12 @@ export async function getDocuments() {
 /**
  * Get documents with successful analysis (ready to use as context for AI)
  * Filters for analysis_status = 'success' with non-null parsed_data
+ *
+ * Route handlers must pass their authenticated server client: the browser client
+ * has no session on the server, so RLS would return no rows.
  */
-export async function getAnalyzedDocuments() {
-  const docs = await getDocuments()
+export async function getAnalyzedDocuments(supabaseClient?: SupabaseClient) {
+  const docs = await getDocuments(supabaseClient)
   return docs.filter((doc) => doc.analysis_status === "success" && doc.parsed_data)
 }
 

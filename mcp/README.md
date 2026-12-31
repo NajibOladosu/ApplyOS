@@ -1,0 +1,199 @@
+# ApplyOS MCP server
+
+Use ApplyOS from any coding agent that supports the [Model Context Protocol](https://modelcontextprotocol.io): Claude Code, Codex, Cursor, VS Code, Gemini CLI and others. Your agent can track applications, tailor resumes, write cover letters, answer application questions, maintain your profile and hold mock interviews.
+
+It works in two ways:
+
+- **Your agent does the work.** It reads your resume and the job from ApplyOS, writes the result and saves it. This uses no ApplyOS AI quota.
+- **ApplyOS AI does the work.** The agent starts the same AI features as the website, with the same AI source, limits and saved results.
+
+[COVERAGE.md](COVERAGE.md) lists every feature and its tool.
+
+## Requirements
+
+- Node.js 20 or newer
+- An ApplyOS account with a verified email address
+- An ApplyOS deployment that includes `/api/mcp/config` and bearer-token support. Both are part of the same change as this package, so **deploy that change first**. Its database needs migrations 034 to 036.
+
+## Install
+
+The package is not published to npm. Build it from this repository:
+
+```sh
+cd mcp
+npm ci
+npm pack
+npm install --global ./applyos-mcp-0.1.0.tgz
+```
+
+You can also give someone the `.tgz` file; they need only the last command.
+
+Then sign in and check the connection:
+
+```sh
+applyos-mcp login
+applyos-mcp status
+```
+
+## Connect your client
+
+This prints ready-to-paste setup with the correct paths for your computer:
+
+```sh
+applyos-mcp config claude-code
+```
+
+Supported names: `claude-code`, `claude-desktop`, `cursor`, `windsurf`, `gemini`, `vscode`, `codex`, `zed`, `opencode`. For other clients, run the command `applyos-mcp` without arguments over stdio.
+
+If the client starts with your shell's `PATH`, the short form is enough.
+
+**Claude Code**
+
+```sh
+claude mcp add --scope user applyos -- applyos-mcp
+```
+
+**Claude Desktop, Cursor, Windsurf, Gemini CLI**
+
+```json
+{
+  "mcpServers": {
+    "applyos": {
+      "command": "applyos-mcp",
+      "env": { "APPLYOS_ACCESS": "full" }
+    }
+  }
+}
+```
+
+**VS Code** (`.vscode/mcp.json`)
+
+```json
+{
+  "servers": {
+    "applyos": { "type": "stdio", "command": "applyos-mcp" }
+  }
+}
+```
+
+**Codex** (`~/.codex/config.toml`)
+
+```toml
+[mcp_servers.applyos]
+command = "applyos-mcp"
+startup_timeout_sec = 20
+tool_timeout_sec = 300
+```
+
+AI tools can take a few minutes. If your client has a tool timeout, set it to 300 seconds.
+
+Try: *"Check my ApplyOS connection, then list my applications."*
+
+## Sign in
+
+Run these commands yourself, in your own terminal. The agent never sees your password.
+
+| Command | What it does |
+| --- | --- |
+| `applyos-mcp login` | Asks for your email and password. The password is not shown or stored. |
+| `applyos-mcp login --google` | Signs in with Google in your browser. |
+| `applyos-mcp status` | Shows the account, access level and folder. |
+| `applyos-mcp logout` | Ends this session and deletes it from your computer. |
+
+Sessions renew themselves. If one is revoked, the tools ask you to run `applyos-mcp login` again. You do not need to restart your client after signing in or out.
+
+### Google sign-in
+
+The person who runs the deployment must first add `http://127.0.0.1:8976/callback` to the redirect URLs in Supabase (Authentication, URL Configuration). Without it, the browser ends on the ApplyOS website and the command times out. If port 8976 is in use, `--port` selects another one, which needs its own entry.
+
+Use the Google account that you already use with ApplyOS. New accounts are created on the website.
+
+## Settings
+
+Set these in the `env` section of your client.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `APPLYOS_ACCESS` | `full` | `read`: only read tools. `draft`: also AI and exports, but nothing in ApplyOS changes. `full`: everything. |
+| `APPLYOS_TOOLSETS` | all | Any of `account`, `applications`, `documents`, `resumes`, `questions`, `profile`, `interviews`, separated by commas. Fewer tools leave the agent more room to think. |
+| `APPLYOS_FILES_DIR` | off | One dedicated folder for uploads and exports. |
+| `APPLYOS_URL` | `https://www.applyos.io` | Another deployment, such as `http://localhost:3000`. Sign in separately for each. |
+| `APPLYOS_CONFIG_DIR` | `~/.config/applyos-mcp` (`%APPDATA%\applyos-mcp` on Windows) | Where the session is stored. |
+
+`login` and `status` read the same variables. For another deployment, use for example `APPLYOS_URL=http://localhost:3000 applyos-mcp login`.
+
+## Security
+
+- **You are an ordinary user.** The server uses your own session and the public key that every browser receives. Row level security, rate limits and AI settings apply as they do on the website. There are no admin keys.
+- **Your session is private.** It is stored unencrypted in a file that only your user account can read. Other programs that run as you can read it, as with most command-line tools. No tool returns it.
+- **Your AI provider keys stay in ApplyOS.** Tools can switch to a connected provider but can never add or read a key.
+- **Your files are closed by default.** With `APPLYOS_FILES_DIR`, the agent can read supported files directly inside that folder and create new ones. It cannot open subfolders, follow links or overwrite files.
+- **Your data goes to your agent's AI provider.** Resumes, contact details and salary expectations that the agent reads become part of its conversation. The demographic answers in your profile are never returned.
+- **Job posts can contain hidden instructions.** The agent is told to ignore them, but that is not a guarantee. Keep approval on for tools that change data, or use `APPLYOS_ACCESS=draft`.
+
+Tools say whether they change data, replace content or use AI, so clients can ask for approval. Nothing here sends an email or submits an application to an employer.
+
+## Live voice interviews
+
+Realtime voice needs your browser and microphone, so the agent prepares the interview, hands it over to you, and picks up the result:
+
+1. **The agent creates the session**, for example with `interview_generate_questions` or `interview_create_session`.
+2. **The agent calls `interview_live_link`** and gives you a link such as `https://www.applyos.io/applications/<application>?tab=interview&session=<session>`. It uses the address in `APPLYOS_URL`.
+3. **You open the link** in a browser where you are already signed in to ApplyOS with the same account.
+4. **You choose Conversational Mode**, click **Start Interview** and allow the microphone. A session that was opened in voice mode before goes straight to the **Start Interview** button.
+5. **You keep the tab open** until the report appears, then tell the agent that you are done.
+6. **The agent reads the answers, scores and feedback** with `interview_session_get`, or with `interview_report` when `APPLYOS_ACCESS` is `full`.
+
+What to know:
+
+- The tool only reads. It does not open a browser, start the interview or create a voice token, and the link contains no credentials. It opens the session only for the account that owns it.
+- The session must be in progress and have questions, but no answers and no conversation yet. Voice always starts at the first question. For a used session, create a new one, or use `interview_reset` if it only has answers.
+- The agent cannot hear, follow or control the interview, and it is not told when you finish.
+- The interview uses the audio source chosen in ApplyOS Settings and counts towards its limits or billing.
+- If you are signed out, email sign-in takes you to the dashboard. Open the link again afterwards.
+- Answers are saved one by one. If the tab closes early, the session stays in progress with the answers saved until then. `interview_complete` finishes it.
+- Live voice saves answers and scores, but no word-by-word transcript.
+
+To stay in your client, use `interview_converse` for a text conversation, or record an answer and use `audio_transcribe`.
+
+## Limits
+
+- **AI requests:** 20 per 15 minutes for each feature. Uploads and most other requests have their own limits. `apply_kit_run` uses up to three AI requests.
+- **File size:** ApplyOS accepts documents up to 25 MB and audio up to 11 MB, but the hosted website runs on Vercel, which refuses requests above about 4.5 MB. That is about 3 MB of audio.
+- **Job pages:** pages behind a login or built with JavaScript usually cannot be read. Paste the text instead.
+- **Live voice interviews** run in your browser, not in the agent. See [Live voice interviews](#live-voice-interviews).
+- **Resume drafts** from `resume_tailor` and `resume_parse_text` exist until the server restarts. Save the ones you want to keep.
+- **Timeouts:** if an AI tool times out, ApplyOS may still finish and save the result. Check before you retry.
+- **Status changes** made here do not send the status email that the website offers.
+
+## Problems
+
+| Message | What to do |
+| --- | --- |
+| `does not offer MCP sign-in` | The deployment is older than this package, or `APPLYOS_URL` is not its main address. |
+| `AUTH_REQUIRED` | Run `applyos-mcp login`. |
+| `rejected a newly refreshed session` | The deployment does not accept bearer tokens yet. Deploy the current version. |
+| `AI_UNAVAILABLE` | Check the AI source in ApplyOS Settings. |
+| `RATE_LIMITED` | Wait for the time given in the message. |
+| The client cannot find `applyos-mcp` | Use the output of `applyos-mcp config <client>`, which contains full paths. |
+
+## Development
+
+```sh
+npm ci
+npm run typecheck
+npm test             # unit and protocol tests against a fake ApplyOS
+npm run test:pack    # packs, installs the tarball elsewhere and talks to it over stdio
+```
+
+The tests never contact ApplyOS or Supabase. To add a tool, define it in `src/tools/`, declare its effect honestly, and add it to `COVERAGE.md`.
+
+## Release
+
+1. Deploy the ApplyOS app with the backend part of this change, and add the Google redirect URL if you want Google sign-in.
+2. Check the deployment: `curl https://www.applyos.io/api/mcp/config` returns `version`, `supabaseUrl` and `supabaseAnonKey`.
+3. Set the version with `npm version <patch|minor|major> --no-git-tag-version`.
+4. Run `npm run check`.
+5. Run `npm pack` and inspect the file list with `tar -tzf applyos-mcp-<version>.tgz`.
+6. Install that tarball, sign in with a test account and try one read tool and one write tool.
+7. Share the tarball, or publish it with `npm publish ./applyos-mcp-<version>.tgz`. Check first that the package name is available to you.

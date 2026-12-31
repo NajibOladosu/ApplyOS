@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
         } else {
             // Fallback to latest analyzed document
             // We use getAnalyzedDocuments from services which typically runs server-side
-            const docs = await getAnalyzedDocuments()
+            const docs = await getAnalyzedDocuments(supabase)
             if (docs.length > 0) {
                 const context = buildContextFromDocument(docs[0])
                 resumeContext = context.resume || ""

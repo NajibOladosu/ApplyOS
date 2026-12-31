@@ -39,6 +39,7 @@ lib/                     Security, validation, parsing, editor, blog, and rate-l
 supabase/migrations/     PostgreSQL schema, RLS, triggers, and security migrations
 content/blog/            MDX blog posts
 extension/               Browser extension: autofill, job capture, tracking, reminders
+mcp/                     MCP server package: use ApplyOS from any coding agent
 tests/                   Unit, integration, and end-to-end tests
 ```
 
@@ -117,6 +118,17 @@ npm run package             # Deterministic Chrome Web Store zip
 
 See [extension/README.md](extension/README.md) for the extension's architecture, permissions documentation, and loading instructions.
 
+The MCP server is also a separate package:
+
+```bash
+cd mcp
+npm ci
+npm run check               # Typecheck, unit and protocol tests, packed-install smoke test
+npm pack                    # Build an installable tarball
+```
+
+See [mcp/README.md](mcp/README.md) for installation, sign-in, client setup, security, and release steps, and [mcp/COVERAGE.md](mcp/COVERAGE.md) for the features it covers.
+
 Integration and end-to-end tests require isolated Supabase credentials. See [tests/README.md](tests/README.md) and [docs/TESTING.md](docs/TESTING.md) before running them against any shared environment.
 
 ## Key HTTP surfaces
@@ -125,6 +137,7 @@ Integration and end-to-end tests require isolated Supabase credentials. See [tes
 - `POST /api/apply-kit/parse` parses a URL or pasted job description; it is SSRF guarded.
 - `POST /api/cover-letter/generate` and the question routes generate application materials.
 - `POST /api/extension/answer` and `POST /api/extension/profile/import` power the browser extension: grounded AI answers for application questions, and resume-to-profile import.
+- `GET /api/mcp/config` returns the public Supabase URL and anon key that the MCP server needs for sign-in.
 - `POST /api/interview/*` creates, conducts, scores, and reports interview sessions.
 - `GET /api/analytics/*` supplies application metrics and status-flow data.
 - `POST /api/cron/*` runs authenticated scheduled maintenance, deadline, digest, and AI-retry tasks.
@@ -135,6 +148,7 @@ Route handlers should authenticate users, rate limit sensitive operations, valid
 
 - Supabase Row Level Security isolates user-owned data and storage objects.
 - `proxy.ts` provides authentication gates, session handling, a per-request CSP nonce, CORS allowlisting, HSTS in production, and protective response headers.
+- API routes accept either the web session cookie or a user's Supabase access token as a bearer token. Row Level Security and rate limits apply the same way to both.
 - Sensitive endpoints use route-level rate limiting. With `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, the limiter uses Upstash; otherwise it falls back safely to in-memory limiting. See [TODO_UPSTASH_UPGRADE.md](TODO_UPSTASH_UPGRADE.md).
 - Cron handlers require `CRON_SECRET`.
 - User-supplied URLs are validated before server-side retrieval.

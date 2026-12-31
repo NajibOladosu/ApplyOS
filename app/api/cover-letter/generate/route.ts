@@ -169,6 +169,7 @@ export async function POST(req: NextRequest) {
         context = {
           ...buildContextFromDocument(analyzedDocs[0]),
           jobDescription: app.job_description || undefined,
+          extraInstructions: instructions || undefined,
         }
       }
     }
