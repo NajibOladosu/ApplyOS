@@ -49,6 +49,7 @@ function generateNonce(): string {
 const COOKIELESS_PATHS = new Set([
   '/api/mcp', '/api/oauth/register', '/api/oauth/token', '/api/oauth/revoke',
   '/.well-known/oauth-authorization-server', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/api/mcp',
+  '/.well-known/openai-apps-challenge',
 ])
 
 export async function proxy(request: NextRequest) {
