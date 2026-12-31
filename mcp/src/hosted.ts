@@ -28,21 +28,21 @@ const RECONNECT = 'ask the user to reconnect ApplyOS in the connector or MCP set
 const base64 = z.string().max(MAX_BASE64)
 const hostedFile = documentFile.omit({ localFile: true })
   .extend({ contentBase64: base64.optional().describe('Content of any supported file, up to about 2.8 MB.') })
-  .describe('Provide exactly one of text or contentBase64.')
+  .describe('Exactly one of text or contentBase64 is required.')
 
 /** Arguments that name a folder on the user's computer make no sense on a server. */
 const HOSTED_TOOLS: Record<string, (tool: Tool) => Partial<Tool>> = {
   documents_upload: () => ({
-    description: 'Uploads 1 to 5 files, about 2.8 MB in total, to the user\'s ApplyOS documents and analyzes them with AI. Larger files can be uploaded on the ApplyOS website. Upload only files the user chose.',
+    description: 'Uploads 1 to 5 files, about 2.8 MB in total, to the user\'s ApplyOS documents and analyzes them with AI. Larger files can be uploaded on the ApplyOS website.',
     input: z.strictObject({ files: z.array(hostedFile).min(1).max(5) }),
   }),
   profile_import: (tool) => ({ input: tool.input.extend({ file: hostedFile.optional() }) }),
   audio_transcribe: (tool) => ({
-    description: 'Transcribes a recorded answer of up to about 2.8 MB with the user\'s ApplyOS audio source. Submit the text with interview_submit_answer or interview_converse.',
+    description: 'Transcribes a recorded answer of up to about 2.8 MB with the user\'s ApplyOS audio source. interview_submit_answer and interview_converse accept the text.',
     input: tool.input.omit({ localFile: true }).extend({ contentBase64: base64 }),
   }),
   resume_export: (tool) => ({
-    description: 'Creates a PDF or DOCX and returns it as an embedded file, which some clients cannot display. If the user cannot open it, they can export the same version on the ApplyOS website.',
+    description: 'Creates a PDF or DOCX and returns it as an embedded file, which some clients cannot display. The ApplyOS website can export the same version.',
     input: tool.input.omit({ saveToFolder: true }),
   }),
 }

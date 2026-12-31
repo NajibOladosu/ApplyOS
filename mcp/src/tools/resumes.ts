@@ -94,7 +94,7 @@ export const resumeTools = [
     name: 'resume_load',
     toolset: 'resumes',
     title: 'Load resume content',
-    description: 'Returns the content of a saved resume version. For an original DOCX upload the formatting is converted; for an original PDF or text upload you get plain text, which you can structure into blocks yourself or with resume_parse_text. Does not use AI.',
+    description: 'Returns the content of a saved resume version. For an original DOCX upload the formatting is converted; for an original PDF or text upload the result is plain text, which resume_parse_text can turn into blocks. Does not use AI.',
     effect: 'read',
     input: { versionId: id('Resume version'), format },
     run: async (args, { api, signal }) => {
@@ -124,7 +124,7 @@ export const resumeTools = [
     name: 'resume_parse_text',
     toolset: 'resumes',
     title: 'Structure resume text',
-    description: 'Turns plain resume text, or an uploaded document\'s text, into headings, paragraphs and bullets without rewording it. If AI structuring fails, ApplyOS returns a simple line-based layout, so check the result.',
+    description: 'Turns plain resume text, or an uploaded document\'s text, into headings, paragraphs and bullets without rewording it. If AI structuring fails, ApplyOS returns a simple line-based layout, which can be less accurate.',
     effect: 'draft',
     usesAI: true,
     input: {
@@ -166,7 +166,7 @@ export const resumeTools = [
     name: 'resume_tailor',
     toolset: 'resumes',
     title: 'Tailor a resume to a job',
-    description: 'Proposes evidence-based edits that match a resume to an application\'s job description and reports every accepted and rejected edit. Nothing is saved: review it, then pass the draftId to resume_export or resume_save_version.',
+    description: 'Proposes evidence-based edits that match a resume to an application\'s job description and reports every accepted and rejected edit. Nothing is saved; resume_export and resume_save_version accept the returned draftId.',
     effect: 'draft',
     usesAI: true,
     input: {
@@ -176,7 +176,7 @@ export const resumeTools = [
       recommendations: z.array(z.string().trim().min(1).max(500)).min(1).max(20).optional()
         .describe('Defaults to the recommendations of the newest saved Job Fit result for this document.'),
       mode: z.enum(['truthful', 'interview-prep']).default('truthful')
-        .describe('"interview-prep" also adds a clearly separated list of related skills to study. Do not submit that version to employers.'),
+        .describe('"interview-prep" also adds a clearly separated list of related skills to study. That version is for preparation, not for employers.'),
       format,
     },
     run: async (args, context) => {
@@ -204,7 +204,7 @@ export const resumeTools = [
     name: 'resume_save_version',
     toolset: 'resumes',
     title: 'Save a new resume version',
-    description: 'Saves resume content as a new version of a document. Existing versions and the original upload are never changed. Keep every fact true to the user\'s real experience.',
+    description: 'Saves resume content as a new version of a document. Existing versions and the original upload are never changed.',
     effect: 'write',
     input: {
       documentId: id('Resume document'),
@@ -253,7 +253,7 @@ export const resumeTools = [
       fileType: z.enum(['pdf', 'docx']),
       fileName: z.string().regex(/^[\w][\w .-]{0,99}$/, 'Use letters, digits, spaces, dots, dashes or underscores.').default('resume'),
       templateId: templateSchema.optional().describe('PDF only. Defaults to the template of the version or draft.'),
-      fitToOnePage: z.boolean().default(false).describe('PDF only. Tries denser layouts; check pageCount for the outcome.'),
+      fitToOnePage: z.boolean().default(false).describe('PDF only. Tries denser layouts; pageCount in the result shows the outcome.'),
       marginsMm: z.strictObject({
         top: z.number().min(0).max(50), right: z.number().min(0).max(50), bottom: z.number().min(0).max(50), left: z.number().min(0).max(50),
       }).optional(),

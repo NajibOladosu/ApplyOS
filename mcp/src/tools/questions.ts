@@ -25,7 +25,7 @@ export const questionTools = [
     name: 'questions_extract_from_url',
     toolset: 'questions',
     title: 'Extract questions from a page',
-    description: 'Finds open-ended application questions on a public page. ApplyOS fetches the URL. Save the ones the user wants with questions_add.',
+    description: 'Finds open-ended application questions on a public page. ApplyOS fetches the URL. Nothing is saved; questions_add saves questions.',
     effect: 'draft',
     usesAI: true,
     input: { url: z.url({ protocol: /^https?$/ }).max(2048) },
@@ -41,7 +41,7 @@ export const questionTools = [
     name: 'questions_add',
     toolset: 'questions',
     title: 'Add questions',
-    description: 'Adds questions to an application, optionally with answers you or the user wrote. Questions whose text already exists are skipped.',
+    description: 'Adds questions to an application, optionally with manual answers. Questions whose text already exists are skipped.',
     effect: 'write',
     input: {
       applicationId: id('Application'),
@@ -66,7 +66,7 @@ export const questionTools = [
     name: 'questions_update',
     toolset: 'questions',
     title: 'Update a question or answer',
-    description: 'Changes a question\'s text or its answers. Save text that you or the user wrote as manualAnswer. Null clears an answer.',
+    description: 'Changes a question\'s text or its answers. manualAnswer holds text that ApplyOS AI did not write. Null clears an answer.',
     effect: 'write',
     destructive: true,
     input: {
@@ -83,7 +83,7 @@ export const questionTools = [
     name: 'questions_delete',
     toolset: 'questions',
     title: 'Delete a question',
-    description: 'Permanently deletes one question and its answers. Confirm with the user first.',
+    description: 'Permanently deletes one question and its answers. This cannot be undone.',
     effect: 'write',
     destructive: true,
     input: { questionId: id('Question') },
@@ -103,7 +103,7 @@ export const questionTools = [
     usesAI: true,
     input: {
       applicationId: id('Application'),
-      questionId: id('Question').optional().describe('Omit to answer every question.'),
+      questionId: id('Question').optional().describe('Without it, every question is answered.'),
       extraContext: z.string().max(5000).optional().describe('Facts or guidance to use in the answers.'),
     },
     run: async (args, { api, signal, progress }) => {

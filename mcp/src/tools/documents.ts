@@ -14,8 +14,8 @@ export const documentFile = z.strictObject({
   fileName: z.string().min(1).max(200).describe('Plain file name with extension: pdf, docx, doc, txt, md or json.'),
   text: z.string().max(1_000_000).optional().describe('Content of a .txt, .md or .json file.'),
   contentBase64: z.string().max(36_000_000).optional().describe('Content of any supported file.'),
-  localFile: z.boolean().optional().describe('Read fileName from the folder the user set in APPLYOS_FILES_DIR.'),
-}).describe('Provide exactly one of text, contentBase64 or localFile.')
+  localFile: z.boolean().optional().describe('Reads fileName from the folder the user set in APPLYOS_FILES_DIR.'),
+}).describe('Exactly one of text, contentBase64 or localFile is required.')
 
 /** The shape that ApplyOS AI saves and that every other feature reads. */
 const parsedDocument = z.strictObject({
@@ -40,7 +40,7 @@ const report = z.strictObject({
   })).max(12),
 })
 
-const force = z.boolean().default(false).describe('Run AI again even if a saved result exists, and replace it.')
+const force = z.boolean().default(false).describe('Runs AI again even if a saved result exists, and replaces it.')
 
 export const documentTools = [
   defineTool({
@@ -66,7 +66,7 @@ export const documentTools = [
     name: 'documents_get',
     toolset: 'documents',
     title: 'Read a document',
-    description: 'Returns a document\'s extracted text (in pages), structured analysis, report and summary. Use it to work from the user\'s real experience.',
+    description: 'Returns a document\'s extracted text (in pages), structured analysis, report and summary.',
     effect: 'read',
     input: {
       documentId: id('Document'),
@@ -89,7 +89,7 @@ export const documentTools = [
     name: 'documents_upload',
     toolset: 'documents',
     title: 'Upload documents',
-    description: 'Uploads 1 to 5 files, each up to 25 MB, to the user\'s ApplyOS documents and analyzes them with AI. The hosted app may refuse requests above about 4.5 MB. Upload only files the user chose.',
+    description: 'Uploads 1 to 5 files, each up to 25 MB, to the user\'s ApplyOS documents and analyzes them with AI. The hosted app may refuse requests above about 4.5 MB.',
     effect: 'write',
     usesAI: true,
     input: { files: z.array(documentFile).min(1).max(5) },
@@ -159,7 +159,7 @@ export const documentTools = [
     name: 'documents_save_analysis',
     toolset: 'documents',
     title: 'Save your own document analysis',
-    description: 'Saves an analysis, report or summary that you wrote after reading the document, without using ApplyOS AI. Each part you pass replaces the saved one. Copy facts exactly; use an empty string for unknown values. Dates should be YYYY-MM or "Present".',
+    description: 'Saves the given analysis, report or summary of a document, without using ApplyOS AI. Each given part replaces the saved one. An empty string stands for an unknown value. Dates have the form YYYY-MM or "Present".',
     effect: 'write',
     destructive: true,
     input: { documentId: id('Document'), analysis: parsedDocument.optional(), report: report.optional(), summary: z.string().min(1).max(5000).optional() },
