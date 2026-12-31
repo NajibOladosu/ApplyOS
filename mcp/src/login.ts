@@ -4,9 +4,9 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { createInterface } from 'node:readline/promises'
 import { Writable } from 'node:stream'
-import { resolveSupabase, type Config, type SupabaseSettings } from './config.js'
-import { ApplyOSError } from './errors.js'
-import { isTokenResponse, sessionFromTokens, SessionStore, type Session, type TokenResponse } from './session.js'
+import { resolveSupabase, type Config, type SupabaseSettings } from './config.ts'
+import { ApplyOSError } from './errors.ts'
+import { isTokenResponse, sessionFromTokens, SessionStore, type Session, type TokenResponse } from './session.ts'
 
 export const DEFAULT_CALLBACK_PORT = 8976
 const BROWSER_TIMEOUT_MS = 180_000

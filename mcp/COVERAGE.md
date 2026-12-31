@@ -58,6 +58,8 @@ What ApplyOS does with AI, and how this MCP server covers it. `npm test` fails w
 | Finish an interview | `/api/interview/live-session/complete` | `interview_complete` |
 | Reset an interview | `/api/interview/reset` | `interview_reset` |
 | Sign-in settings | `/api/mcp/config` | Used by `applyos-mcp login` |
+| The hosted server itself | `/api/mcp` | Serves these tools at `https://www.applyos.io/api/mcp`, except for arguments that name local files |
+| Sign-in for the hosted server | `/api/oauth/register`, `/api/oauth/token`, `/api/oauth/revoke` | Used by the client |
 
 ## Not covered, and why
 
@@ -67,6 +69,7 @@ What ApplyOS does with AI, and how this MCP server covers it. `npm test` fails w
 | Save a realtime voice evaluation | `/api/interview/save-answer-v2` | The website calls it during a live voice interview. It always records the answer as spoken. `interview_save_evaluation` saves the same data as text. |
 | Connect or remove an AI provider | `/api/ai/connections` (POST, DELETE) | Provider API keys must not pass through a model. Use ApplyOS Settings. |
 | Delete applications, documents or resume versions | Tables | Too much is lost at once. Use the website. |
+| Connected apps | `/api/mcp/connections` | People review and disconnect apps in Settings. An app must not be able to change that. |
 | Account changes | `/api/account/avatar`, `/api/account/delete`, `/api/auth/resend-verification`, `/api/auth/verify-email` | Not AI work, and account deletion is irreversible. |
 | Emails | `/api/email/test`, `/api/email/unsubscribe`, `/api/email/welcome`, `/api/notifications/send-status-email` | Tools never send messages. |
 | CSV import | `/api/applications/import/execute`, `/api/applications/import/template`, `/api/applications/import/validate` | No AI. An agent can read a CSV itself and call `applications_create`. |

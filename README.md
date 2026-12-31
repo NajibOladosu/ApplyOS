@@ -39,8 +39,9 @@ lib/                     Security, validation, parsing, editor, blog, and rate-l
 supabase/migrations/     PostgreSQL schema, RLS, triggers, and security migrations
 content/blog/            MDX blog posts
 extension/               Browser extension: autofill, job capture, tracking, reminders
-mcp/                     MCP server package: use ApplyOS from any coding agent
-plugins/applyos/         Claude Code and Codex plugin for the MCP server
+mcp/                     MCP tools and the local server package: use ApplyOS from any agent
+lib/mcp/                 Hosted MCP server: OAuth, connections and sessions
+plugins/                 Claude plugin (hosted server) and Codex plugin (local server)
 tests/                   Unit, integration, and end-to-end tests
 ```
 
@@ -78,7 +79,7 @@ For email, cron jobs, server-side administration, and unsubscribe links, also co
 
 ### User-owned AI connections
 
-Apply `supabase/migrations/035_user_ai_connections.sql` and set `AI_CONNECTION_ENCRYPTION_KEY` to a stable, base64-encoded 32-byte secret (`openssl rand -base64 32`). `SUPABASE_SERVICE_ROLE_KEY` is required for the server-only connection store. Back up the encryption key securely: losing it makes saved API keys unreadable. Deploy the migration and environment variable before exposing Settings to users.
+Apply `supabase/migrations/035_user_ai_connections.sql` and set `AI_CONNECTION_ENCRYPTION_KEY` to a stable, base64-encoded 32-byte secret (`openssl rand -base64 32`). `SUPABASE_SERVICE_ROLE_KEY` is required for the server-only connection store. Back up the encryption key securely: losing it makes saved API keys unreadable and disconnects every app from the hosted MCP server. Deploy the migration and environment variable before exposing Settings to users.
 
 Settings shows ChatGPT plan access separately from Claude, OpenAI, and Gemini API keys. ChatGPT plan access remains unavailable until ApplyOS has OpenAI partner approval. API keys support separate text and voice sources. Existing users stay on ApplyOS Gemini. Claude text requires a user-owned OpenAI or Gemini voice source. Claude Max and Team members may claim monthly Claude API credits in a linked Claude Console organization, and keys from that organization can use those credits before other API credits. OpenAI and Gemini keys use their separate API billing arrangements. A missing or rejected selected connection fails without switching to ApplyOS billing. The browser receives only connection metadata and short-lived voice session credentials, never saved API keys. Disconnecting a selected provider keeps the selection so the failure stays visible until the user reconnects or explicitly chooses another source.
 
@@ -119,7 +120,9 @@ npm run package             # Deterministic Chrome Web Store zip
 
 See [extension/README.md](extension/README.md) for the extension's architecture, permissions documentation, and loading instructions.
 
-The MCP server is also a separate package. To use it, install it from npm (Node.js 20 or newer) and sign in:
+AI agents connect to the hosted MCP server at `https://www.applyos.io/api/mcp`, where people sign in and choose what the agent may do. See [mcp/HOSTING.md](mcp/HOSTING.md) for its design, configuration, rollout and directory submission.
+
+The same tools are also available as a local server, which is a separate package. To use it, install it from npm (Node.js 20 or newer) and sign in:
 
 ```bash
 npm install --global applyos-mcp
@@ -127,16 +130,16 @@ applyos-mcp login
 applyos-mcp status
 ```
 
-Claude Code and Codex can install it as a plugin instead:
+There is a plugin for each kind. The Claude plugin uses the hosted server, and the Codex plugin starts the local one:
 
 ```bash
 claude plugin marketplace add NajibOladosu/ApplyOS && claude plugin install applyos@applyos
 codex plugin marketplace add NajibOladosu/ApplyOS && codex plugin add applyos@applyos
 ```
 
-The website's `/mcp` page has setup for each client and prompts to copy. The plugin lives in [plugins/applyos](plugins/applyos/README.md), and its marketplace files are `.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json`.
+The website's `/mcp` page has setup for each client and prompts to copy. The plugins live in [plugins/applyos-claude](plugins/applyos-claude/README.md) and [plugins/applyos](plugins/applyos/README.md), and their marketplace files are `.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json`.
 
-It connects to `https://www.applyos.io` by default. For your own deployment, see [Self-hosted ApplyOS](mcp/README.md#self-hosted-applyos).
+The local server connects to `https://www.applyos.io` by default. For your own deployment, see [Self-hosted ApplyOS](mcp/README.md#self-hosted-applyos).
 
 To work on it, build it locally:
 
@@ -157,7 +160,8 @@ Integration and end-to-end tests require isolated Supabase credentials. See [tes
 - `POST /api/apply-kit/parse` parses a URL or pasted job description; it is SSRF guarded.
 - `POST /api/cover-letter/generate` and the question routes generate application materials.
 - `POST /api/extension/answer` and `POST /api/extension/profile/import` power the browser extension: grounded AI answers for application questions, and resume-to-profile import.
-- `GET /api/mcp/config` returns the public Supabase URL and anon key that the MCP server needs for sign-in.
+- `POST /api/mcp` is the hosted MCP server. `/.well-known/oauth-*`, `/oauth/*` and `/api/oauth/*` handle its sign-in, and `/api/mcp/connections` lists and disconnects apps.
+- `GET /api/mcp/config` returns the public Supabase URL and anon key that the local MCP server needs for sign-in.
 - `POST /api/interview/*` creates, conducts, scores, and reports interview sessions.
 - `GET /api/analytics/*` supplies application metrics and status-flow data.
 - `POST /api/cron/*` runs authenticated scheduled maintenance, deadline, digest, and AI-retry tasks.

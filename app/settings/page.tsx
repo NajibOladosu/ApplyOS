@@ -6,10 +6,11 @@ import { useTheme } from "next-themes"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { Button } from "@/shared/ui/button"
 import { Input } from "@/shared/ui/input"
-import { Bell, Download, Key, Palette, Star, Loader2, Sun, Moon, Monitor, Chrome, Plug, MessageCircle } from "lucide-react"
+import { Bell, Bot, Download, Key, Palette, Star, Loader2, Sun, Moon, Monitor, Chrome, Plug, MessageCircle } from "lucide-react"
 import { PageHeader } from "@/components/layout/page-header"
 import { cn } from "@/shared/lib/utils"
 import { ToggleSwitch } from "@/shared/ui/toggle-switch"
+import { ConnectedApps } from "./connected-apps"
 import { AIConnectionsSettings } from "./ai-connections"
 import { createClient } from "@/shared/db/supabase/client"
 import type { User as SupabaseUser } from "@supabase/supabase-js"
@@ -363,9 +364,19 @@ export default function SettingsPage() {
           description="Connect Claude, OpenAI, or Gemini with your own API key."
         >
           <AIConnectionsSettings />
+        </SettingsSection>
+        </div>
+
+        <div id="connected-apps" className="scroll-mt-24">
+        <SettingsSection
+          icon={<Bot className="h-4 w-4" />}
+          title="Connected apps"
+          description="Claude, ChatGPT and other AI apps that can work in your account."
+        >
+          <ConnectedApps />
           <SettingsRow
             label="Your own AI agent"
-            hint="Claude Code, Codex and other agents can work on your applications without using ApplyOS AI."
+            hint="Claude, Codex and other agents can work on your applications without using ApplyOS AI."
           >
             <Link href="/mcp" className="text-xs font-semibold text-primary-strong underline-offset-4 hover:underline dark:text-primary">
               Connect an agent

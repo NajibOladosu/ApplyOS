@@ -1,23 +1,22 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import type { ApiClient } from './api.js'
-import type { AccessLevel, Config } from './config.js'
-import { ApplyOSError } from './errors.js'
-import type { FileAccess } from './files.js'
-import { registerPrompts } from './prompts.js'
-import { ResumeDrafts } from './resume.js'
-import { describeTool, FileResult, type Effect, type Tool, type ToolContext } from './tool.js'
-import { allTools } from './tools/index.js'
-import { VERSION } from './version.js'
+import type { ApiClient } from './api.ts'
+import type { AccessLevel, Config } from './config.ts'
+import { ApplyOSError } from './errors.ts'
+import type { FileAccess } from './files.ts'
+import { registerPrompts } from './prompts.ts'
+import { ResumeDrafts, type DraftStore } from './resume.ts'
+import { describeTool, FileResult, type Effect, type Tool, type ToolContext } from './tool.ts'
+import { allTools } from './tools/index.ts'
 
 const PROGRESS_INTERVAL_MS = 10_000
-const ALLOWED: Record<AccessLevel, readonly Effect[]> = {
+export const ALLOWED: Record<AccessLevel, readonly Effect[]> = {
   read: ['read'],
   draft: ['read', 'draft'],
   full: ['read', 'draft', 'write'],
 }
 
-const INSTRUCTIONS = `ApplyOS tracks job applications, resumes, application questions, a reusable profile and mock interviews for the signed-in user.
+const instructions = (signIn: string) => `ApplyOS tracks job applications, resumes, application questions, a reusable profile and mock interviews for the signed-in user.
 
 Two ways to work:
 - Do the writing or analysis yourself, which is the default: read application_context and documents_get, then save with the *_save_*, *_add, *_update and *_create tools. This uses no ApplyOS AI quota.
@@ -30,17 +29,32 @@ Rules:
 - Show drafts to the user before saving, and confirm before replacing or deleting anything.
 - After a timeout, check the saved data before you retry a tool that changes data.
 - If a tool reports HOSTED_AI_LIMIT, the shared ApplyOS AI allowance is used up. Do not retry it. Do the work yourself and save the result.
-- If a tool reports AUTH_REQUIRED, ask the user to run "npx -y applyos-mcp login" in their own terminal. Never ask for passwords or API keys.`
+- If a tool reports AUTH_REQUIRED, ${signIn} Never ask for passwords or API keys.`
+
+export type ServerConfig = Pick<Config, 'access' | 'appUrl' | 'toolsets'>
 
 export function availableTools(config: Pick<Config, 'access' | 'toolsets'>): Tool[] {
   return allTools.filter((tool) => config.toolsets.has(tool.toolset) && ALLOWED[config.access].includes(tool.effect))
 }
 
-export function createServer(config: Config, api: ApiClient, files: FileAccess): McpServer {
-  const server = new McpServer({ name: 'applyos', title: 'ApplyOS', version: VERSION }, { instructions: INSTRUCTIONS })
-  const drafts = new ResumeDrafts()
+export interface ServerOptions {
+  version: string
+  /** Defaults to memory, which suits a server that lives as long as its client. */
+  drafts?: DraftStore
+  /** Adjusts a tool to where the server runs, for example by removing arguments that cannot work there. */
+  adapt?: (tool: Tool) => Tool
+  /** What to do when the session has ended, written as an instruction to the agent. */
+  signIn?: string
+}
 
-  for (const tool of availableTools(config)) {
+export function createServer(config: ServerConfig, api: ApiClient, files: FileAccess, options: ServerOptions): McpServer {
+  const { version, drafts = new ResumeDrafts(), adapt = (tool: Tool) => tool, signIn } = options
+  const server = new McpServer(
+    { name: 'applyos', title: 'ApplyOS', version },
+    { instructions: instructions(signIn ?? 'ask the user to run "npx -y applyos-mcp login" in their own terminal.') },
+  )
+
+  for (const tool of availableTools(config).map(adapt)) {
     server.registerTool(
       tool.name,
       {
@@ -75,7 +89,7 @@ export function createServer(config: Config, api: ApiClient, files: FileAccess):
         try {
           return toResult(await tool.run(args as never, context))
         } catch (error) {
-          return toErrorResult(error, tool.name)
+          return toErrorResult(error, tool.name, signIn)
         } finally {
           clearInterval(heartbeat)
         }
@@ -101,7 +115,7 @@ function toResult(value: unknown): CallToolResult {
 }
 
 /** Only messages written for users leave this process. Anything else is logged by type alone. */
-function toErrorResult(error: unknown, toolName: string): CallToolResult {
+function toErrorResult(error: unknown, toolName: string, signIn?: string): CallToolResult {
   let failure: ApplyOSError
   if (error instanceof ApplyOSError) failure = error
   else {
@@ -110,7 +124,7 @@ function toErrorResult(error: unknown, toolName: string): CallToolResult {
   }
   const body = {
     error: failure.code,
-    message: failure.message,
+    message: failure.code === 'AUTH_REQUIRED' && signIn ? `The connection to ApplyOS has ended: ${signIn} Never ask for their password.` : failure.message,
     ...(failure.retryAfterSeconds ? { retryAfterSeconds: failure.retryAfterSeconds } : {}),
   }
   return { isError: true, content: [{ type: 'text', text: JSON.stringify(body) }] }

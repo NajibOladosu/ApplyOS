@@ -11,6 +11,17 @@ The shared ApplyOS AI has a daily allowance. When it runs out, your agent can st
 
 [COVERAGE.md](COVERAGE.md) lists every feature and its tool.
 
+## Hosted or local
+
+| | Hosted server | Local server (this package) |
+| --- | --- | --- |
+| Setup | Add `https://www.applyos.io/api/mcp` to your client and sign in in the browser | Install from npm and run `applyos-mcp login` |
+| Clients | Those that support remote MCP servers with OAuth, such as Claude, ChatGPT, Codex, Cursor and VS Code | Any client that can start a command |
+| Files | The agent passes file contents, about 2.8 MB for each request | Also one folder on your computer that you choose |
+| Access | Chosen when you connect. Disconnect in ApplyOS Settings | `APPLYOS_ACCESS`. Sign out with `applyos-mcp logout` |
+
+Both have the same tools. Setup for the hosted server is at <https://www.applyos.io/mcp>. The rest of this page is about the local server.
+
 ## Requirements
 
 - Node.js 20 or newer
@@ -33,21 +44,18 @@ applyos-mcp login
 applyos-mcp status
 ```
 
-## Plugins for Claude Code and Codex
+## Plugins
 
-The plugin adds this server and a skill in one step, without a global install. It runs `npx -y applyos-mcp@0.1.1`.
+The Codex plugin adds this local server and a skill in one step, without a global install. It runs `npx -y applyos-mcp@0.1.1`.
 
 ```sh
-# Claude Code
-claude plugin marketplace add NajibOladosu/ApplyOS
-claude plugin install applyos@applyos
-
-# Codex
 codex plugin marketplace add NajibOladosu/ApplyOS
 codex plugin add applyos@applyos
 ```
 
 Then sign in with `npx -y applyos-mcp@0.1.1 login`. Use either the plugin or the setup below, not both. See the [plugin README](https://github.com/NajibOladosu/ApplyOS/blob/main/plugins/applyos/README.md).
+
+The [Claude plugin](https://github.com/NajibOladosu/ApplyOS/blob/main/plugins/applyos-claude/README.md) connects to the hosted server instead and needs no npm package.
 
 ## Connect your client
 
@@ -279,11 +287,12 @@ The tests never contact ApplyOS or Supabase. To add a tool, define it in `src/to
 
 1. Deploy the ApplyOS app with the backend part of this change, and add the Google redirect URL if you want Google sign-in.
 2. Check the deployment: `curl https://www.applyos.io/api/mcp/config` returns `version`, `supabaseUrl` and `supabaseAnonKey`.
-3. Set the version with `npm version <patch|minor|major> --no-git-tag-version`. Set the same version in `server.json`, in the four manifests and the README in `plugins/applyos/`, in its skill, and in this README. `npm test` fails if one is missed.
+3. Set the version with `npm version <patch|minor|major> --no-git-tag-version`. Set the same version for the npm package in `server.json`, in the two manifests and the README in `plugins/applyos/`, in its skill, and in this README. `server.json` also has a version of its own, which must rise with every change to that file. It equals `HOSTED_VERSION` in `src/hosted.ts` and the version of `plugins/applyos-claude/`. `npm test` fails if one is missed.
 4. Run `npm run check`.
 5. Run `npm pack` and inspect the file list with `tar -tzf applyos-mcp-<version>.tgz`.
 6. Install that tarball, sign in with a test account and try one read tool and one write tool.
 7. Publish that same tarball with `npm publish ./applyos-mcp-<version>.tgz`.
 8. Check the result with `npm view applyos-mcp version` and a fresh `npm install --global applyos-mcp`.
-9. Publish `server.json` to the MCP Registry from `mcp/` with `mcp-publisher login github` and `mcp-publisher publish`. The registry checks `mcpName` in the published npm package, so npm comes first.
-10. Merge to the default branch. The plugin marketplaces read it from there, and they start the pinned npm version.
+9. Merge to the default branch. The plugin marketplaces read it from there. If `server.json` changed, the `Publish to MCP Registry` workflow waits for the npm package and the hosted server, then publishes it.
+
+The hosted server is released with the ApplyOS app, not with this package. See [Hosted MCP server](https://github.com/NajibOladosu/ApplyOS/blob/main/mcp/HOSTING.md).

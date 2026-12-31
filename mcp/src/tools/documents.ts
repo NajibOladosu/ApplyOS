@@ -1,9 +1,9 @@
 import { z } from 'zod'
-import { AI_TIMEOUT_MS, type Row } from '../api.js'
-import { ApplyOSError } from '../errors.js'
-import { DOCUMENT_TYPES } from '../files.js'
-import { defineTool, id, quoted } from '../tool.js'
-import { definedOnly, DOCUMENT_COLUMNS } from './shared.js'
+import { AI_TIMEOUT_MS, type Row } from '../api.ts'
+import { ApplyOSError } from '../errors.ts'
+import { DOCUMENT_TYPES } from '../files.ts'
+import { defineTool, id, quoted } from '../tool.ts'
+import { definedOnly, DOCUMENT_COLUMNS } from './shared.ts'
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024
 const line = z.string().max(500)

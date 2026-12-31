@@ -1,8 +1,8 @@
 import { z } from 'zod'
-import type { ApiClient } from './api.js'
-import type { Config, Toolset } from './config.js'
-import type { FileAccess } from './files.js'
-import type { ResumeDrafts } from './resume.js'
+import type { ApiClient } from './api.ts'
+import type { Config, Toolset } from './config.ts'
+import type { FileAccess } from './files.ts'
+import type { DraftStore } from './resume.ts'
 
 /**
  * What a tool does to saved data:
@@ -15,8 +15,8 @@ export type Effect = 'read' | 'draft' | 'write'
 export interface ToolContext {
   api: ApiClient
   files: FileAccess
-  config: Config
-  drafts: ResumeDrafts
+  config: Pick<Config, 'access' | 'appUrl' | 'toolsets'>
+  drafts: DraftStore
   signal: AbortSignal
   progress: (message: string, done?: number, total?: number) => void
 }

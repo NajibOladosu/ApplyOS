@@ -1,6 +1,6 @@
-import type { Row } from '../api.js'
-import { ApplyOSError } from '../errors.js'
-import { inList, type ToolContext } from '../tool.js'
+import type { Row } from '../api.ts'
+import { ApplyOSError } from '../errors.ts'
+import { inList, type ToolContext } from '../tool.ts'
 
 /** Everything about a document except its text, storage address and owner. */
 export const DOCUMENT_COLUMNS = 'id,file_name,file_type,file_size,analysis_status,analysis_error,parsed_at,report_generated_at,summary_generated_at,created_at'

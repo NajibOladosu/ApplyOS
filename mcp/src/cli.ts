@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
-import { ApiClient } from './api.js'
-import { CLIENT_NAMES, clientConfig } from './clients.js'
-import { loadConfig } from './config.js'
-import { ApplyOSError } from './errors.js'
-import { FileAccess } from './files.js'
-import { promptForCredentials, signInWithGoogle, signInWithPassword, signOut } from './login.js'
-import { availableTools, createServer } from './server.js'
-import { SessionManager, SessionStore } from './session.js'
-import { VERSION } from './version.js'
+import { ApiClient } from './api.ts'
+import { CLIENT_NAMES, clientConfig } from './clients.ts'
+import { loadConfig } from './config.ts'
+import { ApplyOSError } from './errors.ts'
+import { LocalFileAccess } from './local-files.ts'
+import { promptForCredentials, signInWithGoogle, signInWithPassword, signOut } from './login.ts'
+import { availableTools, createServer } from './server.ts'
+import { SessionManager, SessionStore } from './session.ts'
+import { VERSION } from './version.ts'
 
 const HELP = `applyos-mcp ${VERSION}
 
@@ -49,9 +49,9 @@ async function main(): Promise<void> {
   switch (command) {
     case undefined:
     case 'serve': {
-      const files = new FileAccess(config.filesDir, config.configDir)
+      const files = new LocalFileAccess(config.filesDir, config.configDir)
       await files.validate()
-      const server = createServer(config, new ApiClient(sessions), files)
+      const server = createServer(config, new ApiClient(sessions), files, { version: VERSION })
       await server.connect(new StdioServerTransport())
       // The client closing stdin is the normal way for a stdio server to end.
       process.stdin.on('close', () => process.exit(0))

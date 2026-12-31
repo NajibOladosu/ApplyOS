@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "applyos": {
+      "type": "http",
+      "url": "https://www.applyos.io/api/mcp"
+    }
+  }
+}

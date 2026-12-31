@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import type { Toolset } from './config.js'
+import type { Toolset } from './config.ts'
 
 const HONESTY = 'Use only facts from the user\'s own documents and profile. Never invent employers, dates, numbers, skills or credentials. Ask the user when something is missing.'
 

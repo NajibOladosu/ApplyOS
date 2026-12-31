@@ -1,5 +1,8 @@
 /** Setup shown on /mcp. Commands are checked against each client's documentation. */
 
+/** The hosted server. Apps identify it by exactly this address, so it must never change. */
+export const HOSTED_MCP_URL = 'https://www.applyos.io/api/mcp'
+
 export const INSTALL_COMMAND = 'npm install --global applyos-mcp'
 export const LOGIN_COMMAND = 'applyos-mcp login'
 export const GOOGLE_LOGIN_COMMAND = 'applyos-mcp login --google'
@@ -23,9 +26,87 @@ export interface McpClient {
 }
 
 const server = { command: 'applyos-mcp' }
+const hosted = { url: HOSTED_MCP_URL }
 
 /** Desktop apps often start without the shell's PATH, so this prints full paths. */
 const configFor = (name: string) => `applyos-mcp config ${name}`
+
+export interface HostedClient {
+  id: string
+  name: string
+  instruction: string
+  /** Defaults to the address itself, for apps that ask for it. */
+  command?: string
+  link?: { label: string; href: string }
+  plugin?: string
+  signIn: string
+}
+
+/** Apps that connect to the hosted server and open the ApplyOS sign-in page by themselves. */
+export const HOSTED_CLIENTS: HostedClient[] = [
+  {
+    id: 'claude',
+    name: 'Claude',
+    instruction: 'Open Connectors, add a custom connector, and paste this address. It then works in Claude on the web, desktop and phone.',
+    link: { label: 'Open Claude connectors', href: 'https://claude.ai/customize/connectors' },
+    signIn: 'Choose Connect next to ApplyOS.',
+  },
+  {
+    id: 'claude-code',
+    name: 'Claude Code',
+    instruction: 'Run this in your terminal.',
+    command: `claude mcp add --transport http --scope user applyos ${HOSTED_MCP_URL}`,
+    plugin: 'claude plugin marketplace add NajibOladosu/ApplyOS\nclaude plugin install applyos@applyos',
+    signIn: 'Start Claude Code, type /mcp, choose applyos and authenticate.',
+  },
+  {
+    id: 'chatgpt',
+    name: 'ChatGPT',
+    instruction: 'Open Plugins, select the plus button, then Add custom MCP server, and paste this address. Your plan or workspace may not allow custom servers.',
+    link: { label: 'Open ChatGPT plugins', href: 'https://chatgpt.com/plugins' },
+    signIn: 'Choose OAuth when ChatGPT asks how to sign in, then connect.',
+  },
+  {
+    id: 'codex',
+    name: 'Codex',
+    instruction: 'Run this in your terminal.',
+    command: `codex mcp add applyos --url ${HOSTED_MCP_URL}`,
+    signIn: 'Run "codex mcp login applyos" if the browser does not open by itself.',
+  },
+  {
+    id: 'cursor',
+    name: 'Cursor',
+    instruction: 'Open Cursor and confirm the server, or add this address to your MCP settings.',
+    link: {
+      label: 'Add to Cursor',
+      href: `cursor://anysphere.cursor-deeplink/mcp/install?name=applyos&config=${encodeURIComponent(btoa(JSON.stringify(hosted)))}`,
+    },
+    signIn: 'Choose Connect next to applyos in the MCP settings.',
+  },
+  {
+    id: 'vscode',
+    name: 'VS Code',
+    instruction: 'Open VS Code and confirm the server, or run "MCP: Add Server", choose HTTP and paste this address.',
+    link: {
+      label: 'Add to VS Code',
+      href: `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: 'applyos', type: 'http', ...hosted }))}`,
+    },
+    signIn: 'Start the server and allow VS Code to open the sign-in page.',
+  },
+  {
+    id: 'gemini',
+    name: 'Gemini CLI',
+    instruction: 'Run this in your terminal.',
+    command: `gemini mcp add --transport http --scope user applyos ${HOSTED_MCP_URL}`,
+    signIn: 'Start Gemini CLI and type "/mcp auth applyos".',
+  },
+  {
+    id: 'other',
+    name: 'Another app',
+    instruction: 'Add a remote MCP server that uses Streamable HTTP and OAuth, with this address.',
+    signIn: 'If your app reports an unsupported callback address, use the local server below.',
+  },
+]
 
 export const MCP_CLIENTS: McpClient[] = [
   {
@@ -33,7 +114,6 @@ export const MCP_CLIENTS: McpClient[] = [
     name: 'Claude Code',
     instruction: 'Run this in your terminal.',
     command: 'claude mcp add --scope user applyos -- applyos-mcp',
-    plugin: 'claude plugin marketplace add NajibOladosu/ApplyOS\nclaude plugin install applyos@applyos',
   },
   {
     id: 'codex',

@@ -3,13 +3,19 @@
   "name": "io.github.NajibOladosu/applyos",
   "title": "ApplyOS",
   "description": "Track job applications, tailor resumes, write cover letters and practise interviews.",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "websiteUrl": "https://www.applyos.io/mcp",
   "repository": {
     "url": "https://github.com/NajibOladosu/ApplyOS",
     "source": "github",
     "subfolder": "mcp"
   },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://www.applyos.io/api/mcp"
+    }
+  ],
   "packages": [
     {
       "registryType": "npm",

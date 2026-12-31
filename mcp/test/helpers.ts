@@ -5,10 +5,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { ApiClient } from '../src/api.js'
 import { loadConfig, type Config } from '../src/config.js'
-import { FileAccess } from '../src/files.js'
+import { LocalFileAccess } from '../src/local-files.js'
 import { signInWithPassword } from '../src/login.js'
 import { createServer } from '../src/server.js'
 import { SessionManager, SessionStore } from '../src/session.js'
+import { VERSION } from '../src/version.js'
 import { FakeApplyOS, PASSWORD } from './fake-applyos.js'
 
 export interface World {
@@ -31,9 +32,9 @@ export async function createWorld(options: { signedIn?: boolean } = {}): Promise
     app, dir, env, config,
     connect: async (extra = {}) => {
       const settings = loadConfig({ ...env, ...extra })
-      const files = new FileAccess(settings.filesDir, settings.configDir)
+      const files = new LocalFileAccess(settings.filesDir, settings.configDir)
       await files.validate()
-      const server = createServer(settings, new ApiClient(new SessionManager(new SessionStore(settings.configDir, settings.appUrl))), files)
+      const server = createServer(settings, new ApiClient(new SessionManager(new SessionStore(settings.configDir, settings.appUrl))), files, { version: VERSION })
       const [near, far] = InMemoryTransport.createLinkedPair()
       const client = new Client({ name: 'test', version: '1' })
       await Promise.all([server.connect(far), client.connect(near)])

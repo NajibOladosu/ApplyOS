@@ -9,6 +9,7 @@
     "noUncheckedIndexedAccess": true,
     "noUnusedLocals": true,
     "skipLibCheck": true,
+    "rewriteRelativeImportExtensions": true,
     "rootDir": ".",
     "outDir": "dist"
   },

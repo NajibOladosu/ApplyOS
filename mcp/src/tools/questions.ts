@@ -1,8 +1,8 @@
 import { z } from 'zod'
-import { AI_TIMEOUT_MS, readEvents, type Row } from '../api.js'
-import { ApplyOSError, redact } from '../errors.js'
-import { defineTool, id } from '../tool.js'
-import { definedOnly, requireApplication } from './shared.js'
+import { AI_TIMEOUT_MS, readEvents, type Row } from '../api.ts'
+import { ApplyOSError, redact } from '../errors.ts'
+import { defineTool, id } from '../tool.ts'
+import { definedOnly, requireApplication } from './shared.ts'
 
 const COLUMNS = 'id,application_id,question_text,ai_answer,manual_answer,updated_at'
 const questionText = z.string().trim().min(1).max(10_000)

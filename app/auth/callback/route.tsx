@@ -6,6 +6,7 @@ import { render } from '@react-email/render'
 import VerifyEmailTemplate from '@/emails/verify-email'
 import { sendEmail } from '@/shared/infrastructure/email'
 import { getEmailConfig } from '@/shared/infrastructure/email/config'
+import { safeReturnTo } from '@/lib/security/return-to'
 
 // Rate limit: 5 minutes between verification email sends
 const VERIFICATION_EMAIL_RATE_LIMIT_MS = 5 * 60 * 1000
@@ -104,13 +105,9 @@ export async function GET(request: Request) {
     const rawIntent = cookies['auth_intent'] || requestUrl.searchParams.get('intent') || 'login'
     const intent = ['signup', 'recovery', 'login'].includes(rawIntent) ? rawIntent : 'login'
     const returnToRaw = cookies['auth_returnTo'] ? decodeURIComponent(cookies['auth_returnTo']) : requestUrl.searchParams.get('returnTo')
-    // Open-redirect guard: only accept same-origin, single-leading-slash paths (not //evil.com, not full URLs)
-    const returnTo =
-      returnToRaw && returnToRaw.startsWith('/') && !returnToRaw.startsWith('//') && !returnToRaw.startsWith('/\\')
-        ? returnToRaw
-        : null
+    const returnTo = safeReturnTo(returnToRaw)
 
-    console.log(`🔐 Auth callback: Code=${code ? 'present' : 'missing'}, Intent=${intent}, ReturnTo=${returnTo || 'none'}`)
+    console.log(`🔐 Auth callback: Code=${code ? 'present' : 'missing'}, Intent=${intent}, ReturnTo=${returnTo ? 'present' : 'none'}`)
 
     if (!code) {
       console.log('⚠️ No code parameter in callback URL')
@@ -263,7 +260,7 @@ export async function GET(request: Request) {
       const finalRedirectPath = returnTo || '/dashboard'
       // Use the request origin to ensure we stay on the correct domain (Vercel, localhost, etc)
       const finalRedirectUrl = new URL(finalRedirectPath, requestUrl.origin + '/')
-      console.log(`✅ Login successful - redirecting to ${finalRedirectUrl.toString()}`)
+      console.log(`✅ Login successful - redirecting to ${finalRedirectUrl.pathname}`)
 
       // Create response with redirect
       const response = NextResponse.redirect(finalRedirectUrl)

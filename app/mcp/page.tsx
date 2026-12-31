@@ -4,13 +4,13 @@ import { ArrowDown } from "lucide-react"
 import { CopyButton } from "@/components/agent-handoff/copy-button"
 import { AgentHandoffDemo } from "@/components/marketing/agent-handoff-demo"
 import { MarketingFooter } from "@/components/marketing/footer"
-import { McpSetup } from "@/components/marketing/mcp-setup"
+import { Command, HostedSetup, McpSetup } from "@/components/marketing/mcp-setup"
 import { MarketingNav } from "@/components/marketing/nav"
-import { AGENT_PROMPTS } from "@/lib/mcp-clients"
+import { AGENT_PROMPTS, HOSTED_MCP_URL } from "@/lib/mcp-clients"
 
 const title = "Use ApplyOS with your own AI agent"
 const description =
-  "Connect Claude Code, Codex, Antigravity, Cursor and other MCP clients to ApplyOS. Your agent writes, you approve, ApplyOS keeps it."
+  "Connect Claude, ChatGPT, Codex, Cursor and other MCP clients to ApplyOS. Your agent writes, you approve, ApplyOS keeps it."
 
 export const metadata: Metadata = {
   title,
@@ -26,15 +26,19 @@ const LINK = "font-medium text-foreground underline decoration-zinc-400 underlin
 const DATA = [
   {
     where: "ApplyOS",
-    what: "Your sign-in, which Supabase Auth handles, including your password if you use one. Also whatever your agent sends or saves: applications, job posts, letters, answers, resume versions, profile fields and interview feedback. The agent can upload files and recordings by passing their content directly, even if you have not chosen a folder. If you ask for ApplyOS’s own AI, ApplyOS sends the documents it needs to Google Gemini or to the provider you chose in Settings.",
+    what: "Whatever your agent sends or saves: applications, job posts, letters, answers, resume versions, profile fields and interview feedback. The agent can upload files and recordings by passing their content directly. If you ask for ApplyOS’s own AI, ApplyOS sends the documents it needs to Google Gemini or to the provider you chose in Settings.",
   },
   {
     where: "Your agent’s AI provider",
     what: "What the agent reads from ApplyOS, such as your resume, contact details and salary expectations, goes to your client. Depending on the client and model you use, it may send that data to an AI provider. That provider’s privacy terms apply. The demographic answers in your profile are never returned.",
   },
   {
-    where: "Your computer",
-    what: "A session file that only your user account can read. The server does not save your password. It reads files from your disk only if you choose a folder for it, and only from that folder. API keys that you saved in ApplyOS cannot be read by the agent.",
+    where: "An app you connect by address",
+    what: "It gets a key of its own that works only for the ApplyOS tools and only at the level you allowed. It never gets your password, your sign-in session or your saved AI keys. ApplyOS keeps the app’s name, its access level, when you connected it and when it was last used, together with an encrypted session for that connection. Unsaved resume drafts are kept for 24 hours. Disconnect it in Settings and its access ends at once.",
+  },
+  {
+    where: "Your computer, with the local server",
+    what: "A session file that only your user account can read. You sign in through Supabase Auth, and the server does not save your password. It reads files from your disk only if you choose a folder for it, and only from that folder. The server at the ApplyOS address cannot read your disk at all.",
   },
   {
     where: "Employers",
@@ -44,20 +48,24 @@ const DATA = [
 
 const HELP = [
   {
-    q: "My client cannot find applyos-mcp",
+    q: "Can I stop it from changing anything?",
+    a: "Yes. Choose Read only when ApplyOS asks what the app may do. To change it later, disconnect the app in Settings and connect it again. With the local server, set APPLYOS_ACCESS to read or draft.",
+  },
+  {
+    q: "The app asks me to connect again",
+    a: "A connection ends after 30 days without use, after 180 days in any case, and when ApplyOS ends your sessions, for example because you changed your password. Connect again from the app. Your data is not affected.",
+  },
+  {
+    q: "An AI tool stops after a few minutes",
+    a: "ApplyOS’s own AI tools can take a few minutes, and some apps give up sooner. Ask the agent to do the writing itself, or set your client’s tool timeout to 300 seconds if it has one.",
+  },
+  {
+    q: "Local server: my client cannot find applyos-mcp",
     a: "Desktop apps often start without your terminal’s PATH. Run applyos-mcp config followed by your client’s name, for example applyos-mcp config cursor. It prints setup with full paths, on Windows too.",
   },
   {
-    q: "The agent says AUTH_REQUIRED",
+    q: "Local server: the agent says AUTH_REQUIRED",
     a: "Run applyos-mcp login in your own terminal, then ask again. You do not need to restart your client.",
-  },
-  {
-    q: "An AI tool stops after a minute",
-    a: "ApplyOS’s own AI tools can take a few minutes. Set your client’s tool timeout to 300 seconds, or ask the agent to do the writing itself.",
-  },
-  {
-    q: "Can I stop it from changing anything?",
-    a: "Yes. Set APPLYOS_ACCESS to read in your client’s server settings. With draft, it can also write and export, but nothing in ApplyOS changes.",
   },
 ]
 
@@ -103,20 +111,46 @@ export default function McpPage() {
         <section id="connect" aria-labelledby="connect-title" className="scroll-mt-16 border-t border-border bg-card py-24">
           <div className="mx-auto max-w-5xl px-6">
             <h2 id="connect-title" className={H2}>
-              Connect it in four steps
+              One address, nothing to install
             </h2>
-            <p className="mb-10 mt-3 max-w-[60ch] text-base leading-relaxed text-muted-foreground">
-              You need an ApplyOS account with a verified email address.{" "}
+            <p className="mb-8 mt-3 max-w-[60ch] text-base leading-relaxed text-muted-foreground">
+              Give this address to your AI app and sign in. You need an ApplyOS account with a verified email address.{" "}
               <Link href="/auth/signup" className={LINK}>
                 Create one for free
               </Link>
               .
             </p>
-            <McpSetup />
+            <div className="mb-10 max-w-2xl">
+              <Command text={HOSTED_MCP_URL} label="ApplyOS address" />
+            </div>
+            <HostedSetup />
           </div>
         </section>
 
-        <section id="prompts" aria-labelledby="prompts-title" className="mx-auto max-w-7xl scroll-mt-16 px-6 py-24">
+        <section id="local" aria-labelledby="local-title" className="scroll-mt-16 border-t border-border py-24">
+          <div className="mx-auto max-w-5xl px-6">
+            <h2 id="local-title" className={H2}>
+              Or run it on your computer
+            </h2>
+            <p className="mt-3 max-w-[60ch] text-base leading-relaxed text-muted-foreground">
+              The local server has the same tools. It can also read and save files in one folder that you choose, and it
+              works with clients that cannot open a sign-in page.
+            </p>
+            <details className="group mt-6">
+              <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg border border-border bg-card px-5 text-[15px] font-medium text-foreground transition-colors duration-200 hover:border-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-strong [&::-webkit-details-marker]:hidden">
+                Show the local setup
+                <span aria-hidden="true" className="text-xl font-normal leading-none transition-transform duration-200 group-open:rotate-45">
+                  +
+                </span>
+              </summary>
+              <div className="mt-10">
+                <McpSetup />
+              </div>
+            </details>
+          </div>
+        </section>
+
+        <section id="prompts" aria-labelledby="prompts-title" className="mx-auto max-w-7xl scroll-mt-16 px-6 pb-24">
           <div className="grid gap-12 lg:grid-cols-12">
             <div className="lg:col-span-4">
               <div className="lg:sticky lg:top-28">
