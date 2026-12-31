@@ -24,6 +24,12 @@ describe.skipIf(!existsSync(path.join(root, 'app/api')))('coverage of the ApplyO
     expect(allTools.map((tool) => tool.name).filter((name) => !matrix.includes(`\`${name}\``))).toEqual([])
   })
 
+  it('knows every route that fetches a page the user names', () => {
+    // The tools that call these routes with an address are left out of the hosted server. See mcp/src/hosted.ts.
+    const fetching = files('app/api').filter((file) => file.endsWith('route.ts') && read(file).includes('fetchPublicUrl'))
+    expect(fetching.sort()).toEqual(['app/api/apply-kit/parse/route.ts', 'app/api/questions/extract-from-url/route.ts'])
+  })
+
   it('calls only routes that exist', () => {
     const used = files('mcp/src').filter((file) => file.endsWith('.ts')).flatMap((file) => read(file).match(/\/api\/[\w/${}.-]+/g) ?? [])
       .map((route) => route.replace(/\$\{[^}]*documentId\}/, '[id]').replace(/\$\{[^}]*fileType\}/, 'pdf'))

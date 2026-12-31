@@ -4,6 +4,8 @@ What ApplyOS does with AI, and how this MCP server covers it. `npm test` fails w
 
 **AI** means that the tool uses the AI source chosen in ApplyOS Settings. **Agent-native** means that your coding agent can do the same work itself: it reads the context with the listed read tools and saves its own result.
 
+The hosted server never opens web pages. It leaves out `job_parse` and `questions_extract_from_url`, and its `apply_kit_run` works from pasted text. There, use the agent-native path.
+
 ## AI features
 
 | Feature | App route | AI tool | Agent-native path |
@@ -58,7 +60,7 @@ What ApplyOS does with AI, and how this MCP server covers it. `npm test` fails w
 | Finish an interview | `/api/interview/live-session/complete` | `interview_complete` |
 | Reset an interview | `/api/interview/reset` | `interview_reset` |
 | Sign-in settings | `/api/mcp/config` | Used by `applyos-mcp login` |
-| The hosted server itself | `/api/mcp` | Serves these tools at `https://www.applyos.io/api/mcp`, except for arguments that name local files |
+| The hosted server itself | `/api/mcp` | Serves these tools at `https://www.applyos.io/api/mcp`, except for those that open web pages and arguments that name local files |
 | Sign-in for the hosted server | `/api/oauth/register`, `/api/oauth/token`, `/api/oauth/revoke` | Used by the client |
 
 ## Not covered, and why

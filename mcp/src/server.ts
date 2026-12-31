@@ -35,28 +35,28 @@ Rules:
 
 export type ServerConfig = Pick<Config, 'access' | 'appUrl' | 'toolsets'>
 
-export function availableTools(config: Pick<Config, 'access' | 'toolsets'>): Tool[] {
-  return allTools.filter((tool) => config.toolsets.has(tool.toolset) && ALLOWED[config.access].includes(tool.effect))
+export function availableTools(config: Pick<Config, 'access' | 'toolsets'>, tools = allTools): Tool[] {
+  return tools.filter((tool) => config.toolsets.has(tool.toolset) && ALLOWED[config.access].includes(tool.effect))
 }
 
 export interface ServerOptions {
   version: string
   /** Defaults to memory, which suits a server that lives as long as its client. */
   drafts?: DraftStore
-  /** Adjusts a tool to where the server runs, for example by removing arguments that cannot work there. */
-  adapt?: (tool: Tool) => Tool
+  /** Defaults to every tool. */
+  tools?: Tool[]
   /** What to do when the session has ended, written as an instruction to the agent. */
   signIn?: string
 }
 
 export function createServer(config: ServerConfig, api: ApiClient, files: FileAccess, options: ServerOptions): McpServer {
-  const { version, drafts = new ResumeDrafts(), adapt = (tool: Tool) => tool, signIn } = options
+  const { version, drafts = new ResumeDrafts(), tools, signIn } = options
   const server = new McpServer(
     { name: 'applyos', title: 'ApplyOS', version },
     { instructions: instructions(signIn ?? 'ask the user to run "npx -y applyos-mcp login" in their own terminal.') },
   )
 
-  for (const tool of availableTools(config).map(adapt)) {
+  for (const tool of availableTools(config, tools)) {
     server.registerTool(
       tool.name,
       {

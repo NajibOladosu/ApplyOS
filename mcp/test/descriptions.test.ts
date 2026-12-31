@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hostedTool } from '../src/hosted.js'
+import { hostedTools } from '../src/hosted.js'
 import { describeTool, type Tool } from '../src/tool.js'
 import { allTools } from '../src/tools/index.js'
 import { createWorld } from './helpers.js'
@@ -32,10 +32,10 @@ function texts(tool: Tool): string[] {
 
 describe('tool descriptions', () => {
   it.each([
-    ['local', allTools],
-    ['hosted', allTools.map(hostedTool)],
-  ])('say what a tool does, not how to behave (%s)', (_where, tools) => {
-    expect(tools).toHaveLength(59)
+    ['local', 59, allTools],
+    ['hosted', 57, hostedTools],
+  ] as const)('say what a tool does, not how to behave (%s)', (_where, count, tools) => {
+    expect(tools).toHaveLength(count)
     // Titles are short commands by convention ("Get an interview session"), so only descriptions follow the rules.
     expect(tools.flatMap((tool) => texts(tool).slice(1).flatMap((text) => problems(text).map((problem) => `${tool.name} ${problem}`)))).toEqual([])
   })

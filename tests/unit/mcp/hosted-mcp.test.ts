@@ -196,7 +196,7 @@ describe('connecting with the official MCP client', () => {
     expect(client.getInstructions()).not.toContain('npx')
 
     const { tools } = await client.listTools()
-    expect(tools).toHaveLength(59)
+    expect(tools).toHaveLength(57)
     expect(JSON.stringify(tools)).not.toMatch(/localFile|saveToFolder|APPLYOS_FILES_DIR|npx/)
     expect(tools.every((tool) => tool.title && typeof tool.annotations?.readOnlyHint === 'boolean' && typeof tool.annotations.destructiveHint === 'boolean')).toBe(true)
     expect((await client.listPrompts()).prompts.length).toBeGreaterThan(0)
@@ -230,6 +230,57 @@ describe('connecting with the official MCP client', () => {
     const service = supabase.requests.filter((request) => request.authorization === `Bearer ${SERVICE_KEY}`).map((request) => request.path)
     expect([...new Set(service)]).toEqual(['/rest/v1/rpc/mcp_authenticate'])
     expect(supabase.requests.filter((request) => request.path !== '/api/mcp').some((request) => `${request.search}${request.body}${request.authorization}`.includes(accessToken))).toBe(false)
+  })
+})
+
+describe('pages of other websites', () => {
+  const page = 'https://jobs.example/1'
+
+  it('cannot be read through any tool', async () => {
+    const user = await person()
+    for (const access of ['read', 'full']) {
+      const { accessToken } = await connectAs(user, access)
+      const { result: { tools } } = await rpcResult(await rpc(accessToken, { jsonrpc: '2.0', id: 1, method: 'tools/list' }))
+      const names = tools.map((tool: { name: string }) => tool.name)
+      expect(names).toContain('applications_list')
+      expect(names).not.toContain('job_parse')
+      expect(names).not.toContain('questions_extract_from_url')
+
+      supabase.requests.length = 0
+      for (const [name, args] of [
+        ['job_parse', { url: page }], ['job_parse', { text: 'We are hiring an engineer in London.' }], ['questions_extract_from_url', { url: page }],
+      ] as const) {
+        const response = await rpc(accessToken, callMessage(name, args))
+        expect(response.status).toBe(200)
+        expect(JSON.stringify(await rpcResult(response))).toMatch(new RegExp(`Tool ${name} not found`))
+      }
+      expect(supabase.requests.filter((request) => request.path.startsWith('/api/') && request.path !== '/api/mcp')).toEqual([])
+    }
+  })
+
+  it('are refused by Apply Kit, which works from pasted text', async () => {
+    const user = await person()
+    const { accessToken } = await connectAs(user)
+    const [document] = await query<{ id: string }>(
+      "insert into public.documents (user_id, file_name, file_url, extracted_text) values ($1, 'cv.txt', 'x', 'Ada Lovelace, engineer with experience') returning id", [user.id],
+    )
+    const parsed: string[] = []
+    supabase.handlers.unshift((url) => (url.pathname === '/api/apply-kit/parse'
+      ? (_request, body) => { parsed.push(body.toString()); return Response.json({ title: 'Engineer', company: 'Acme', job_description: 'Build.' }) }
+      : null))
+    try {
+      const run = async (args: Record<string, unknown>) =>
+        rpcResult(await rpc(accessToken, callMessage('apply_kit_run', { documentId: document.id, analysis: false, coverLetter: false, ...args })))
+      expect(JSON.stringify(await run({ url: page }))).toMatch(/Invalid arguments|Input validation error/)
+      expect(parsed).toEqual([])
+
+      const text = 'We are hiring an engineer in London.'
+      const { result } = await run({ text })
+      expect(JSON.parse(result.content[0].text)).toMatchObject({ job: { title: 'Engineer', company: 'Acme' }, linkedDocumentId: document.id, errors: {} })
+      expect(parsed.map((body) => JSON.parse(body))).toEqual([{ text }])
+    } finally {
+      supabase.handlers.shift()
+    }
   })
 })
 

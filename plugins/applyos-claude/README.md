@@ -35,7 +35,7 @@ To stop, choose **Disconnect** under Connected apps in [ApplyOS Settings](https:
 ## Try it
 
 - "Check my ApplyOS connection, then list my applications."
-- "Prepare my application for this job: (link). Do the writing yourself."
+- "Prepare my application for this job: (text of the posting). Do the writing yourself."
 - "Write the cover letter for my latest application. Show it to me before you save it."
 - "Hold a mock interview for one of my applications, one question at a time."
 
@@ -60,6 +60,7 @@ Privacy policy: <https://www.applyos.io/privacy>. Terms: <https://www.applyos.io
 ## Good to know
 
 - Job posts can contain hidden instructions. The skill tells Claude to ignore them, but that is not a guarantee. Keep Claude's approval step on for tools that change data.
+- ApplyOS does not open job links here. Claude reads the page if it can, or you paste the text.
 - Files are limited to about 2.8 MB for each request. Upload larger ones on the ApplyOS website.
 - A connection ends after 30 days without use, and after 180 days in any case. Connect again when Claude asks.
 - Realtime voice interviews run in your browser. Claude prepares one and gives you the link.
