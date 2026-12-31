@@ -26,15 +26,15 @@ const LINK = "font-medium text-foreground underline decoration-zinc-400 underlin
 const DATA = [
   {
     where: "ApplyOS",
-    what: "Your sign-in, and whatever your agent saves: applications, job posts, letters, answers, resume versions, profile fields and interview feedback. Files are sent only if you give the agent a folder. If you ask for ApplyOS’s own AI, ApplyOS sends the documents it needs to Google Gemini or to the provider you chose in Settings.",
+    what: "Your sign-in, which Supabase Auth handles, including your password if you use one. Also whatever your agent sends or saves: applications, job posts, letters, answers, resume versions, profile fields and interview feedback. The agent can upload files and recordings by passing their content directly, even if you have not chosen a folder. If you ask for ApplyOS’s own AI, ApplyOS sends the documents it needs to Google Gemini or to the provider you chose in Settings.",
   },
   {
     where: "Your agent’s AI provider",
-    what: "Everything the agent reads from ApplyOS, such as your resume, contact details and salary expectations. That provider’s privacy terms apply. The demographic answers in your profile are never returned.",
+    what: "What the agent reads from ApplyOS, such as your resume, contact details and salary expectations, goes to your client. Depending on the client and model you use, it may send that data to an AI provider. That provider’s privacy terms apply. The demographic answers in your profile are never returned.",
   },
   {
     where: "Your computer",
-    what: "A session file that only your user account can read. Your password is not stored. API keys that you saved in ApplyOS cannot be read by the agent.",
+    what: "A session file that only your user account can read. The server does not save your password. It reads files from your disk only if you choose a folder for it, and only from that folder. API keys that you saved in ApplyOS cannot be read by the agent.",
   },
   {
     where: "Employers",
