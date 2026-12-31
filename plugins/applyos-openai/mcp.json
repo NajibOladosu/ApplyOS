@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "applyos": {
+      "type": "streamable-http",
+      "url": "https://www.applyos.io/api/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://www.applyos.io/oauth/authorize",
+            "tokenUrl": "https://www.applyos.io/api/oauth/token",
+            "registrationUrl": "https://www.applyos.io/api/oauth/register",
+            "client": {
+              "mode": "dcr"
+            }
+          }
+        }
+      }
+    }
+  }
+}

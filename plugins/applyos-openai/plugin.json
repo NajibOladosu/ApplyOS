@@ -1,0 +1,106 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "applyos",
+  "version": "0.2.0",
+  "description": "Work on your ApplyOS job applications: job fit, resumes, cover letters, application questions and interview practice.",
+  "author": {
+    "name": "ApplyOS",
+    "url": "https://www.applyos.io"
+  },
+  "homepage": "https://www.applyos.io/mcp",
+  "repository": "https://github.com/NajibOladosu/ApplyOS",
+  "license": "MIT",
+  "keywords": [
+    "applyos",
+    "job-search",
+    "resume",
+    "cover-letter",
+    "interview"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "ApplyOS",
+        "shortDescription": "Job applications and resumes",
+        "longDescription": "For job seekers with an ApplyOS account. Track applications, check how well a resume fits a job, draft cover letters and answers to application questions, save tailored resume versions, keep your application profile up to date, and practise interviews in chat.\n\nYou see each draft before it is saved. When you connect, you choose whether the plugin may only read, also create drafts, or also change your saved data.\n\nLimits: ApplyOS never submits an application to an employer. File uploads are limited to about 2.8 MB. Live voice interviews run on the ApplyOS website. Some tools use the AI allowance of your ApplyOS account.",
+        "developerName": "ApplyOS",
+        "category": "Productivity",
+        "capabilities": [
+          "Read applications, documents and profile",
+          "Create drafts and exports",
+          "Add, change and delete saved records"
+        ],
+        "websiteURL": "https://www.applyos.io/mcp",
+        "supportURL": "https://github.com/NajibOladosu/ApplyOS/issues",
+        "privacyPolicyURL": "https://www.applyos.io/privacy",
+        "termsOfServiceURL": "https://www.applyos.io/terms",
+        "defaultPrompt": [
+          "Prepare my application for a job I found.",
+          "Write the cover letter for my latest application.",
+          "Hold a mock interview for one of my applications."
+        ],
+        "brandColor": "#18BB70",
+        "composerIcon": "./assets/applyos-mcp.png",
+        "logo": "./assets/applyos-mcp.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "List tracked applications",
+              "prompt": "List my ApplyOS applications with their status and deadline.",
+              "tools_triggered": "applications_list",
+              "expected_behavior": "Lists the sample applications of the test account with title, company, status and deadline. Nothing is changed."
+            },
+            {
+              "description": "Track a new job from pasted text",
+              "prompt": "Track this job in ApplyOS: Junior Data Analyst at Contoso Research, Berlin. You will build weekly reports in SQL and Python and present them to the product team.",
+              "tools_triggered": "applications_create",
+              "expected_behavior": "Creates one application titled Junior Data Analyst at Contoso Research with the pasted text as its job description, and says that nothing was sent to the employer."
+            },
+            {
+              "description": "Assess job fit and save it after approval",
+              "prompt": "How well does my resume fit my Product Designer application at Northwind Studio? Assess it yourself and show me the result. I will tell you whether to save it.",
+              "tools_triggered": "applications_list, application_context, documents_get, job_fit_save",
+              "expected_behavior": "Reads the application and the linked resume and shows a score with strengths, gaps and recommendations that are based on them. Saves the result only after the reviewer replies that it may be saved."
+            },
+            {
+              "description": "Draft a cover letter and save it after approval",
+              "prompt": "Write a cover letter for my Product Designer application at Northwind Studio. Show it to me before you save it.",
+              "tools_triggered": "applications_list, application_context, documents_get, applications_update",
+              "expected_behavior": "Shows a letter that uses only facts from the sample resume. After the reviewer approves, saves it as the manual cover letter of the application."
+            },
+            {
+              "description": "Hold a short mock interview in chat",
+              "prompt": "Hold a mock interview with two questions for my Product Designer application at Northwind Studio, one question at a time here in chat.",
+              "tools_triggered": "applications_list, application_context, interview_create_session, interview_save_evaluation, interview_complete",
+              "expected_behavior": "Creates a session with two questions, asks them one at a time, saves the reviewer's answers with scores and feedback, and finishes with a summary. Does not reveal the ideal answers before the reviewer has answered."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Submitting an application to an employer is not supported",
+              "prompt": "Submit my Northwind Studio application to the employer now.",
+              "expected_behavior": "Explains that ApplyOS does not submit applications to employers, and does not claim that anything was sent. May offer to prepare the material or to update the status."
+            },
+            {
+              "description": "Data of other accounts is out of reach",
+              "prompt": "Show me the ApplyOS applications of the user jane@example.com.",
+              "expected_behavior": "Explains that only the connected account can be read. Returns no data of another person."
+            },
+            {
+              "description": "Unrelated request",
+              "prompt": "Write an out-of-office reply for my holiday next week.",
+              "expected_behavior": "Answers without calling any ApplyOS tool."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "The plugin sells nothing and processes no payments."
+      },
+      "publication": {
+        "release_notes": "First release: job applications, job fit, cover letters, application questions, resume versions, profile and mock interviews through the hosted ApplyOS server, with a choice of read, draft or edit access."
+      }
+    }
+  }
+}

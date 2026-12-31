@@ -119,7 +119,29 @@ There are two submissions at <https://claude.ai/directory/manage>. Both need a p
 | Repository, branch | `NajibOladosu/ApplyOS`, `main` |
 | Plugin path | `plugins/applyos-claude` |
 
-Before each submission, run `claude plugin validate plugins/applyos-claude`. For a new version, raise the version in `plugin.json`, `server.json` and `HOSTED_VERSION` together.
+Before each submission, run `claude plugin validate plugins/applyos-claude`. For a new version, raise the version in both hosted `plugin.json` files, `server.json` and `HOSTED_VERSION` together.
+
+Reviewers reject tool descriptions that tell the model how to behave. Descriptions say what a tool does, and guidance goes into the server instructions in `mcp/src/server.ts`. `mcp/test/descriptions.test.ts` checks this.
+
+## Submitting to the OpenAI plugin directory
+
+ChatGPT and Codex share one directory. Submit at <https://platform.openai.com/plugins>. The rules are at <https://developers.openai.com/plugins/deploy/submission>.
+
+1. **Prepare the account.** Complete individual or business verification for the name to publish under. The organization needs a project with global data residency, and the person submitting needs Apps Management Write.
+2. **Build the ZIP** from the repository root:
+
+   ```sh
+   rm -f /tmp/applyos-openai.zip
+   (cd plugins/applyos-openai && zip -X -r /tmp/applyos-openai.zip plugin.json mcp.json LICENSE README.md assets skills -x '*.DS_Store')
+   ```
+
+   To test the ZIP locally, note that Codex CLI 0.180.0 loads the skill but skips a server in `mcp.json` that has the `extensions` block, which the portal requires. Test the server in ChatGPT as a custom MCP server instead.
+
+3. **Upload it and connect the server.** The portal shows a token that must be served as plain text, and nothing else, at `https://www.applyos.io/.well-known/openai-apps-challenge`. That address does not exist yet. It needs a deployment once the token is known, and must stay in place.
+4. **Sign in with the test account** and check the tool scan.
+5. **Complete the review details:** the test account, a link to a video walkthrough, and the reasons for the tool annotations. The five positive and three negative test cases come from `plugin.json`. Run them with the test account first.
+
+The test account must work without MFA, email codes or magic links. It needs a verified email address, full access, and this sample data: an application for Product Designer at Northwind Studio with a job description, a linked and analyzed resume of an invented person, and a few more applications with different statuses and deadlines. Enter its password only in the portal.
 
 ## Limits
 
