@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Link from "next/link"
 import { useTheme } from "next-themes"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { Button } from "@/shared/ui/button"
@@ -355,13 +356,23 @@ export default function SettingsPage() {
           </SettingsRow>
         </SettingsSection>
 
+        <div id="api-keys" className="scroll-mt-24">
         <SettingsSection
           icon={<Plug className="h-4 w-4" />}
           title="API keys"
           description="Connect Claude, OpenAI, or Gemini with your own API key."
         >
           <AIConnectionsSettings />
+          <SettingsRow
+            label="Your own AI agent"
+            hint="Claude Code, Codex and other agents can work on your applications without using ApplyOS AI."
+          >
+            <Link href="/mcp" className="text-xs font-semibold text-primary-strong underline-offset-4 hover:underline dark:text-primary">
+              Connect an agent
+            </Link>
+          </SettingsRow>
         </SettingsSection>
+        </div>
 
         {/* Appearance */}
         <SettingsSection

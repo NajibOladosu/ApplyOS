@@ -1,6 +1,7 @@
+import { aiErrorResponse } from '@/shared/infrastructure/ai/hosted-limit'
 import { NextRequest, NextResponse } from "next/server"
 import { callGeminiWithFallback } from "@/shared/infrastructure/ai"
-import { withAIUser, AIConnectionError } from "@/shared/infrastructure/ai/connections"
+import { withAIUser } from "@/shared/infrastructure/ai/connections"
 import { extractTextFromPDF } from "@/modules/documents/lib/pdf-utils"
 import { extractTextFromDOCX } from "@/modules/documents/lib/docx-utils"
 import { rateLimitMiddleware, RATE_LIMITS } from "@/lib/middleware/rate-limit"
@@ -168,7 +169,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ profile })
   } catch (error) {
-    if (error instanceof AIConnectionError) return Response.json({ error: error.message }, { status: 503 })
+    const aiError = aiErrorResponse(error)
+    if (aiError) return aiError
     console.error("Extension profile import error:", error)
     return NextResponse.json(
       { error: "Failed to import the resume" },

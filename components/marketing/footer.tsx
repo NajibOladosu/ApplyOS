@@ -12,9 +12,10 @@ const COLUMNS = [
   {
     title: "Product",
     links: [
-      { label: "Features", href: "#features" },
-      { label: "How it works", href: "#how-it-works" },
-      { label: "Chrome extension", href: "#extension" },
+      { label: "Features", href: "/#features" },
+      { label: "How it works", href: "/#how-it-works" },
+      { label: "Chrome extension", href: "/#extension" },
+      { label: "Use your own agent", href: "/mcp" },
     ],
   },
   {

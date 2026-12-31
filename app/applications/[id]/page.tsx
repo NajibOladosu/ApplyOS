@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, useRef } from "react"
+import { offerAgentHandoff } from "@/components/agent-handoff/store"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card"
@@ -96,6 +97,8 @@ export default function ApplicationDetailPage() {
   const [removingDocumentId, setRemovingDocumentId] = useState<string | null>(null)
   const [documentPickerError, setDocumentPickerError] = useState<string | null>(null)
   const [documentActionError, setDocumentActionError] = useState<string | null>(null)
+  // `error` replaces the whole page, which would drop unsaved answers and notes.
+  const [aiError, setAiError] = useState<string | null>(null)
   const [_isSavingChanges, setIsSavingChanges] = useState(false)
   const [jobDescriptionExpanded, setJobDescriptionExpanded] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
@@ -234,13 +237,18 @@ export default function ApplicationDetailPage() {
         })
 
         if (!res.ok || !res.body) {
-          setError("Failed to start streaming regeneration")
+          const problem = await res.json().catch(() => null)
+          if (!offerAgentHandoff(problem, { kind: "answers", applicationId: application.id })) {
+            setAiError(problem?.error || "Your answers could not be generated. Please try again.")
+          }
           return
         }
 
         const reader = res.body.getReader()
         const decoder = new TextDecoder()
         let buffer = ""
+        let handedOff = false
+        let failure: string | null = null
 
         while (true) {
           const { done, value } = await reader.read()
@@ -277,19 +285,22 @@ export default function ApplicationDetailPage() {
                 p ? { ...p, current: p.current + 1 } : null
               )
             } else if (name === "error") {
-              const errData = data as { questionId: string; message: string }
-              console.error(
-                "Question regen failed:",
-                errData.questionId,
-                errData.message
-              )
+              const errData = data as { questionId: string; message: string; code?: string; retryAfter?: number }
+              failure = errData.message
+              if (offerAgentHandoff({ ...errData, error: errData.message }, { kind: "answers", applicationId: application.id })) {
+                handedOff = true
+              }
               setRegenerateProgress((p) =>
                 p ? { ...p, current: p.current + 1 } : null
               )
             } else if (name === "done") {
               const summary = data as { successCount: number; total: number }
-              if (summary.successCount === 0 && summary.total > 0) {
-                setError("Failed to regenerate any answers")
+              if (!handedOff && summary.successCount < summary.total) {
+                setAiError(
+                  summary.successCount === 0
+                    ? failure || "No answers could be generated. Please try again."
+                    : `${summary.successCount} of ${summary.total} answers were generated and saved. ${failure ?? ""}`.trim()
+                )
               }
             }
           }
@@ -307,9 +318,10 @@ export default function ApplicationDetailPage() {
         })
 
         if (!response.ok) {
-          const errorData = await response.json()
-          console.error("Error regenerating answer:", errorData.error)
-          setError(errorData.error || "Failed to regenerate answers")
+          const errorData = await response.json().catch(() => null)
+          if (!offerAgentHandoff(errorData, { kind: "answers", applicationId: application.id, questionId })) {
+            setAiError(errorData?.error || "Failed to regenerate answers")
+          }
           return
         }
 
@@ -327,7 +339,7 @@ export default function ApplicationDetailPage() {
       }
     } catch (err) {
       console.error("Error regenerating answer:", err)
-      setError("Failed to regenerate answers. Please try again.")
+      setAiError("Failed to regenerate answers. Please try again.")
     } finally {
       setRegenerating(null)
       setPendingRegenerationTarget(null)
@@ -364,7 +376,9 @@ export default function ApplicationDetailPage() {
       const data = await response.json()
 
       if (!response.ok || !data.questions || data.questions.length === 0) {
-        setError(data.error || 'No questions could be extracted from the URL.')
+        if (!offerAgentHandoff(data, { kind: "extract-questions", applicationId: application.id })) {
+          setAiError(data.error || 'No questions could be extracted from the URL.')
+        }
         return
       }
 
@@ -387,7 +401,7 @@ export default function ApplicationDetailPage() {
       setSuccessMessage(`Successfully extracted ${newQuestions.length} question(s)!`)
     } catch (err) {
       console.error('Error extracting questions:', err)
-      setError('Failed to extract questions. Please try again.')
+      setAiError('Failed to extract questions. Please try again.')
     } finally {
       setExtracting(false)
     }
@@ -597,9 +611,10 @@ export default function ApplicationDetailPage() {
       })
 
       if (!response.ok) {
-        const errorData = await response.json()
-        console.error("Error generating cover letter:", errorData.error)
-        setError(errorData.error || "Failed to generate cover letter")
+        const errorData = await response.json().catch(() => null)
+        if (!offerAgentHandoff(errorData, { kind: "cover-letter", applicationId: application.id })) {
+          setAiError(errorData?.error || "Failed to generate cover letter")
+        }
         return
       }
 
@@ -609,7 +624,7 @@ export default function ApplicationDetailPage() {
       }
     } catch (err) {
       console.error("Error generating cover letter:", err)
-      setError("Failed to generate cover letter. Please try again.")
+      setAiError("Failed to generate cover letter. Please try again.")
     } finally {
       setGeneratingCoverLetter(false)
     }
@@ -1737,6 +1752,14 @@ export default function ApplicationDetailPage() {
         message={successMessage || ""}
         type="success"
         onClose={() => setSuccessMessage(null)}
+      />
+
+      <AlertModal
+        isOpen={!!aiError}
+        title="AI could not finish"
+        message={aiError || ""}
+        type="error"
+        onClose={() => setAiError(null)}
       />
 
       {/* Document action error */}

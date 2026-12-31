@@ -1,8 +1,7 @@
-import { AIConnectionError } from '@/shared/infrastructure/ai/connections'
+import { aiErrorResponse, stopsAIWork } from '@/shared/infrastructure/ai/hosted-limit'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/shared/db/supabase/server'
 import { callGeminiWithFallback } from '@/shared/infrastructure/ai'
-import { AIRateLimitError } from '@/shared/infrastructure/ai/model-manager'
 import { rateLimitMiddleware, RATE_LIMITS } from '@/lib/middleware/rate-limit'
 import { matchAnswersToQuestions } from '@/modules/interviews/lib/match-answers'
 import type { InterviewSession, InterviewQuestion, InterviewAnswer } from '@/types/database'
@@ -227,7 +226,11 @@ Be honest with your scoring. Don't inflate or deflate scores.`
 
         console.log(`Scored Q${question.question_order}: ${evaluation.overall_score}/10`)
       } catch (error) {
-        if (error instanceof AIRateLimitError) {
+        if (stopsAIWork(error)) {
+          // Any stored answer marks the report as complete, so a partial set would hide the rest for good.
+          if (answers.length > 0) {
+            await supabase.from('interview_answers').delete().in('id', answers.map((answer) => answer.id))
+          }
           throw error
         }
         console.error(`Error scoring question ${question.question_order}:`, error)
@@ -268,14 +271,8 @@ Be honest with your scoring. Don't inflate or deflate scores.`
       { status: 200 }
     )
   } catch (error) {
-    if (error instanceof AIConnectionError) return Response.json({ error: error.message }, { status: 503 })
-    if (error instanceof AIRateLimitError) {
-      const retryAfter = Math.max(1, Math.ceil((error.nextAvailableTime - Date.now()) / 1000))
-      return NextResponse.json(
-        { error: error.message, retryAfter },
-        { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-      )
-    }
+    const aiError = aiErrorResponse(error)
+    if (aiError) return aiError
     console.error('Error generating interview report:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }

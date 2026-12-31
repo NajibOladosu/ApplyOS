@@ -1,4 +1,5 @@
 import { createClient } from '@/shared/db/supabase/client'
+import { errorFromResponse, HostedAILimitError } from '@/lib/ai-errors'
 import type { ParsedJob } from '@/shared/infrastructure/ai'
 
 export type { ParsedJob } from '@/shared/infrastructure/ai'
@@ -37,6 +38,8 @@ export interface ApplyKitResult {
   job: ParsedJob
   analysis: ResumeAnalysisResult | null
   coverLetter: string | null
+  /** Set when ApplyOS's shared AI allowance ran out before every step was done. */
+  limit: HostedAILimitError | null
 }
 
 export interface ApplyKitClient {
@@ -78,7 +81,7 @@ export async function runApplyKit(
   const applicationId = await client.createApplication(job, sourceUrl)
   await client.linkDocument(applicationId, documentId)
 
-  const result: ApplyKitResult = { applicationId, job, analysis: null, coverLetter: null }
+  const result: ApplyKitResult = { applicationId, job, analysis: null, coverLetter: null, limit: null }
 
   if (options.analysis) {
     onProgress({ step: 'analysis', status: 'loading' })
@@ -86,16 +89,21 @@ export async function runApplyKit(
       result.analysis = await client.analyzeResume(applicationId, documentId)
       onProgress({ step: 'analysis', status: 'done' })
     } catch (e) {
+      if (e instanceof HostedAILimitError) result.limit = e
       onProgress({ step: 'analysis', status: 'error', error: errMessage(e) })
     }
   }
 
-  if (options.coverLetter) {
+  if (options.coverLetter && result.limit) {
+    // The same allowance serves both steps, so a second request could only fail.
+    onProgress({ step: 'coverLetter', status: 'error', error: result.limit.message })
+  } else if (options.coverLetter) {
     onProgress({ step: 'coverLetter', status: 'loading' })
     try {
       result.coverLetter = await client.generateCoverLetter(applicationId)
       onProgress({ step: 'coverLetter', status: 'done' })
     } catch (e) {
+      if (e instanceof HostedAILimitError) result.limit = e
       onProgress({ step: 'coverLetter', status: 'error', error: errMessage(e) })
     }
   }
@@ -123,9 +131,8 @@ export function createApplyKitClient(): ApplyKitClient {
   return {
     async parseJob(input) {
       const res = await postJson('/api/apply-kit/parse', input)
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error || 'Failed to parse job posting.')
-      return json as ParsedJob
+      if (!res.ok) throw await errorFromResponse(res, 'Failed to parse job posting.')
+      return await res.json() as ParsedJob
     },
 
     async createApplication(job, sourceUrl) {
@@ -161,15 +168,15 @@ export function createApplyKitClient(): ApplyKitClient {
       // Same route the Analysis tab uses: persists to document_analyses and updates
       // applications.last_analyzed_document_id, so the result shows up on the tab.
       const res = await postJson('/api/applications/analyze', { applicationId, documentId })
+      if (!res.ok) throw await errorFromResponse(res, 'Failed to analyze resume.')
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error || 'Failed to analyze resume.')
       return json.analysis as ResumeAnalysisResult
     },
 
     async generateCoverLetter(applicationId) {
       const res = await postJson('/api/cover-letter/generate', { applicationId })
+      if (!res.ok) throw await errorFromResponse(res, 'Failed to generate cover letter.')
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error || 'Failed to generate cover letter.')
       return typeof json.coverLetter === 'string' ? json.coverLetter : null
     },
   }

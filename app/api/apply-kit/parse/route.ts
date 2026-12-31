@@ -1,8 +1,8 @@
-import { AIConnectionError, isAIConfigured } from '@/shared/infrastructure/ai/connections'
+import { aiErrorResponse } from '@/shared/infrastructure/ai/hosted-limit'
+import { isAIConfigured } from '@/shared/infrastructure/ai/connections'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/shared/db/supabase/server'
 import { parseJobPosting } from '@/shared/infrastructure/ai'
-import { AIRateLimitError } from '@/shared/infrastructure/ai/model-manager'
 import { rateLimitMiddleware, RATE_LIMITS } from '@/lib/middleware/rate-limit'
 import { fetchPublicUrl, isPublicHttpUrl } from '@/lib/security/url-validator'
 import { htmlToText } from '@/lib/parsing/html-to-text'
@@ -133,14 +133,8 @@ export async function POST(request: NextRequest) {
       const job = await parseJobPosting(sourceText)
       return NextResponse.json(job, { status: 200 })
     } catch (error) {
-      if (error instanceof AIConnectionError) return Response.json({ error: error.message }, { status: 503 })
-      if (error instanceof AIRateLimitError) {
-        const retryAfter = Math.max(1, Math.ceil((error.nextAvailableTime - Date.now()) / 1000))
-        return NextResponse.json(
-          { error: error.message, retryAfter },
-          { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-        )
-      }
+      const aiError = aiErrorResponse(error)
+      if (aiError) return aiError
       console.error('Apply kit parse error:', error)
       return NextResponse.json(
         { error: 'Failed to parse the job posting. Please try again.' },
@@ -148,7 +142,8 @@ export async function POST(request: NextRequest) {
       )
     }
   } catch (error) {
-    if (error instanceof AIConnectionError) return Response.json({ error: error.message }, { status: 503 })
+    const aiError = aiErrorResponse(error)
+    if (aiError) return aiError
     console.error('Apply kit parse unexpected error:', error)
     return NextResponse.json({ error: 'Unexpected error.' }, { status: 500 })
   }

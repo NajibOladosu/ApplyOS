@@ -1,6 +1,9 @@
 'use client'
 
 import { useState, useRef, useEffect, useCallback } from 'react'
+import { offerAgentHandoff } from '@/components/agent-handoff/store'
+import { errorFromResponse, HostedAILimitError } from '@/lib/ai-errors'
+import { LiveQuotaError } from '@/lib/gemini-live/errors'
 import { Button } from '@/shared/ui/button'
 import { AIOrb } from './ai-orb'
 import type { OrbMode } from './ai-orb'
@@ -128,11 +131,10 @@ export function LiveInterview({ sessionId, onComplete, onError }: LiveInterviewP
       })
 
       if (!response.ok) {
-        const error = await response.json()
-        throw new Error(error.error || 'Failed to initialize session')
+        throw await errorFromResponse(response, 'Failed to initialize session')
       }
 
-      const { token, provider, systemInstruction, model, tools, questions: fetchedQuestions } = await response.json()
+      const { token, provider, hosted, systemInstruction, model, tools, questions: fetchedQuestions } = await response.json()
 
       // Store questions and total count
       setQuestions(fetchedQuestions)
@@ -159,7 +161,10 @@ export function LiveInterview({ sessionId, onComplete, onError }: LiveInterviewP
             stopRecording()
           },
           onError: (error) => {
-            setError(error.message)
+            // The socket reports whose quota ran out only through the key it was opened with.
+            const handedOff = hosted && error instanceof LiveQuotaError
+              && offerAgentHandoff(new HostedAILimitError(error.message), { kind: 'interview-voice', sessionId })
+            setError(handedOff ? 'ApplyOS voice is at its limit. Your interview is saved.' : error.message)
             setConnectionState('error')
             setInterviewState('idle')
             setOrbMode('idle')
@@ -303,7 +308,10 @@ export function LiveInterview({ sessionId, onComplete, onError }: LiveInterviewP
       setClient(wsClient)
       clientRef.current = wsClient
     } catch (err) {
+      // onError has already reported a quota close that happened while connecting.
+      if (err instanceof LiveQuotaError) return
       const errorObj = err instanceof Error ? err : new Error(String(err))
+      offerAgentHandoff(errorObj, { kind: 'interview-voice', sessionId })
       setError(errorObj.message)
       setConnectionState('error')
       setInterviewState('idle')
@@ -650,7 +658,7 @@ export function LiveInterview({ sessionId, onComplete, onError }: LiveInterviewP
       })
 
       if (!response.ok) {
-        throw new Error('Failed to generate report')
+        throw await errorFromResponse(response, 'Failed to generate report. Please try again.')
       }
 
       const data = await response.json()
@@ -660,7 +668,8 @@ export function LiveInterview({ sessionId, onComplete, onError }: LiveInterviewP
       setShowReportModal(true)
     } catch (err) {
       console.error('Error generating report:', err)
-      setError('Failed to generate report. Please try again.')
+      offerAgentHandoff(err, { kind: 'interview-report', sessionId })
+      setError(err instanceof Error ? err.message : 'Failed to generate report. Please try again.')
       setGeneratingReport(false)
       setInterviewState('completed')
     }

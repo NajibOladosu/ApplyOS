@@ -1,3 +1,4 @@
+import { AgentHandoffHost } from "@/components/agent-handoff/agent-handoff-host"
 import type { Metadata } from "next"
 import localFont from "next/font/local"
 import { headers } from "next/headers"
@@ -97,6 +98,7 @@ export default async function RootLayout({
           <AuthProvider>
             <ToastProvider>
               {children}
+              <AgentHandoffHost />
             </ToastProvider>
           </AuthProvider>
         </ThemeProvider>

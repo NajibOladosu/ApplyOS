@@ -2,7 +2,8 @@ import { NextRequest } from "next/server"
 import { createClient } from "@/shared/db/supabase/server"
 import { createClient as createSupabaseClient } from "@supabase/supabase-js"
 import { generateAnswer } from "@/shared/infrastructure/ai"
-import { withAIUser, AIConnectionError } from "@/shared/infrastructure/ai/connections"
+import { withAIUser } from "@/shared/infrastructure/ai/connections"
+import { aiErrorBody } from "@/shared/infrastructure/ai/hosted-limit"
 import {
   getAnalyzedDocuments,
   buildContextFromDocument,
@@ -147,16 +148,17 @@ export async function POST(req: NextRequest) {
           answeredPairs.push({ question: q.question_text, answer })
           controller.enqueue(encoder.encode(sseEvent("answer", saved)))
         } catch (err) {
-          if (err instanceof AIConnectionError) {
-            controller.enqueue(encoder.encode(sseEvent('error', { questionId: q.id, message: err.message })))
+          const aiError = aiErrorBody(err)
+          if (aiError) {
+            // Every later question would fail the same way, so stop asking.
+            const { error: message, ...rest } = aiError
+            controller.enqueue(encoder.encode(sseEvent("error", { questionId: q.id, message, ...rest })))
             break
           }
+          console.error("[Regenerate stream] Question failed:", err)
           controller.enqueue(
             encoder.encode(
-              sseEvent("error", {
-                questionId: q.id,
-                message: err instanceof Error ? err.message : String(err),
-              })
+              sseEvent("error", { questionId: q.id, message: "This answer could not be generated. Please try again." })
             )
           )
         }

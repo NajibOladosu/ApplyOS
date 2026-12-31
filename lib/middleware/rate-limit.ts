@@ -147,6 +147,7 @@ export function checkRateLimit(
     return NextResponse.json(
       {
         error: config.message || 'Too many requests',
+        code: 'APP_RATE_LIMIT',
         retryAfter,
       },
       {

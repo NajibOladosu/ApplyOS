@@ -40,6 +40,7 @@ supabase/migrations/     PostgreSQL schema, RLS, triggers, and security migratio
 content/blog/            MDX blog posts
 extension/               Browser extension: autofill, job capture, tracking, reminders
 mcp/                     MCP server package: use ApplyOS from any coding agent
+plugins/applyos/         Claude Code and Codex plugin for the MCP server
 tests/                   Unit, integration, and end-to-end tests
 ```
 
@@ -125,6 +126,15 @@ npm install --global applyos-mcp
 applyos-mcp login
 applyos-mcp status
 ```
+
+Claude Code and Codex can install it as a plugin instead:
+
+```bash
+claude plugin marketplace add NajibOladosu/ApplyOS && claude plugin install applyos@applyos
+codex plugin marketplace add NajibOladosu/ApplyOS && codex plugin add applyos@applyos
+```
+
+The website's `/mcp` page has setup for each client and prompts to copy. The plugin lives in [plugins/applyos](plugins/applyos/README.md), and its marketplace files are `.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json`.
 
 It connects to `https://www.applyos.io` by default. For your own deployment, see [Self-hosted ApplyOS](mcp/README.md#self-hosted-applyos).
 

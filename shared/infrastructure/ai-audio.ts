@@ -5,7 +5,9 @@
  */
 
 import 'server-only'
-import { SPECIALIZED_MODELS } from '@/shared/infrastructure/ai/model-manager'
+import { AIRateLimitError, SPECIALIZED_MODELS } from '@/shared/infrastructure/ai/model-manager'
+import { retryAfterSeconds } from '@/shared/infrastructure/ai/retry-after'
+import { classifyError } from '@/shared/infrastructure/ai/telemetry'
 import { getGeminiClient } from '@/shared/infrastructure/ai/client'
 import { AIConnectionError, resolveAISource } from '@/shared/infrastructure/ai/connections'
 import { GoogleGenerativeAI } from '@google/generative-ai'
@@ -103,6 +105,13 @@ export async function transcribeAudio(
       throw new AIConnectionError('Your audio connection failed. Check its API key and billing in Settings.')
     }
     console.error('Gemini transcription error:', error)
+
+    const classified = classifyError(error)
+    if (classified.category === 'rate_limit') {
+      const reason = classified.limit ?? 'quota'
+      const wait = Number(retryAfterSeconds(error, reason))
+      throw new AIRateLimitError(Date.now() + wait * 1000, true, undefined, reason)
+    }
 
     if (error instanceof Error) {
       throw new Error(`Audio transcription failed: ${error.message}`)
@@ -325,7 +334,7 @@ export function validateAudioData(
 export class AudioProcessingError extends Error {
   constructor(
     message: string,
-    public code: 'TRANSCRIPTION_FAILED' | 'INVALID_AUDIO' | 'API_ERROR' | 'RATE_LIMITED',
+    public code: 'TRANSCRIPTION_FAILED' | 'INVALID_AUDIO' | 'API_ERROR',
     public recoverable: boolean = true
   ) {
     super(message)
@@ -350,8 +359,9 @@ export async function transcribeAudioWithRetry(
       lastError = error instanceof Error ? error : new Error('Unknown error')
       console.warn(`Transcription attempt ${attempt + 1} failed:`, lastError.message)
 
-      // Don't retry on validation errors
-      if (error instanceof AIConnectionError || (error instanceof AudioProcessingError && error.code === 'INVALID_AUDIO')) {
+      // Retrying cannot fix bad audio, a broken connection or a used-up allowance
+      const outOfQuota = error instanceof AIRateLimitError && error.reason === 'quota'
+      if (outOfQuota || error instanceof AIConnectionError || (error instanceof AudioProcessingError && error.code === 'INVALID_AUDIO')) {
         throw error
       }
 
@@ -363,6 +373,7 @@ export async function transcribeAudioWithRetry(
     }
   }
 
+  if (lastError instanceof AIRateLimitError) throw lastError
   throw new AudioProcessingError(
     `Transcription failed after ${maxRetries} attempts: ${lastError?.message}`,
     'TRANSCRIPTION_FAILED'

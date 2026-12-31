@@ -1,4 +1,5 @@
-import { AIConnectionError, isAIConfigured } from '@/shared/infrastructure/ai/connections'
+import { aiErrorResponse, stopsAIWork } from '@/shared/infrastructure/ai/hosted-limit'
+import { isAIConfigured } from '@/shared/infrastructure/ai/connections'
 import { NextRequest, NextResponse } from "next/server"
 import { createClient as createSupabaseServerClient } from "@/shared/db/supabase/server"
 import { parseDocument } from "@/shared/infrastructure/ai"
@@ -316,7 +317,19 @@ export async function POST(request: NextRequest) {
     }
 
     // 5) Call AI parser to get structured data
-    const parsedData = await parseDocument(extractedText)
+    let parsedData
+    try {
+      parsedData = await parseDocument(extractedText)
+    } catch (error) {
+      // Leaving the document "pending" would lock it; an earlier parse stays usable.
+      const refused = stopsAIWork(error)
+      const status = !refused ? "failed" : document.parsed_data ? "success" : "not_analyzed"
+      await supabase
+        .from("documents")
+        .update({ analysis_status: status, analysis_error: refused ? null : "Analysis failed. Please try again." })
+        .eq("id", id)
+      throw error
+    }
 
     // 6) Persist analysis result
     const { data: updatedRaw, error: updateError } = await supabase
@@ -369,7 +382,8 @@ export async function POST(request: NextRequest) {
       { status: 200 }
     )
   } catch (error) {
-    if (error instanceof AIConnectionError) return Response.json({ error: error.message }, { status: 503 })
+    const aiError = aiErrorResponse(error)
+    if (aiError) return aiError
     console.error("Unexpected error in /api/documents/reprocess:", error)
     return NextResponse.json(
       {

@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
+import { offerAgentHandoff } from "@/components/agent-handoff/store"
 import dynamic from "next/dynamic"
 import type { Application, Document, DocumentAnalysis } from "@/types/database"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/shared/ui/card"
@@ -202,7 +203,15 @@ export function JobFitTab({ application, documents, analyses = [] }: JobFitTabPr
                 }),
             })
             const data = await response.json().catch(() => ({}))
-            if (!response.ok) throw new Error(data.error || 'Failed to analyze resume')
+            if (!response.ok) {
+                if (offerAgentHandoff(data, {
+                    kind: 'job-fit',
+                    applicationId: application.id,
+                    documentId: selectedDocumentId,
+                    resumeVersionId: selectedVersionId,
+                })) return
+                throw new Error(data.error || 'Failed to analyze resume')
+            }
 
             setAnalysis(data.analysis)
             setAnalysisCache((previous) => ({

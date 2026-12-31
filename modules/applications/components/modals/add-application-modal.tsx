@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { offerAgentHandoff } from "@/components/agent-handoff/store"
 import { Button } from "@/shared/ui/button"
 import { Input } from "@/shared/ui/input"
 import { Textarea } from "@/shared/ui/textarea"
@@ -52,6 +53,9 @@ export function AddApplicationModal({ isOpen, onClose, onSuccess }: AddApplicati
 
       if (response.ok && data.questions) {
         setExtractedQuestions(data.questions)
+        setStep(2)
+      } else if (offerAgentHandoff(data, { kind: "extract-questions" })) {
+        // The form still works without extracted questions.
         setStep(2)
       } else {
         console.error('Error extracting questions:', data.error)

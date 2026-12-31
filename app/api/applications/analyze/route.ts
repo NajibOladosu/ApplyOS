@@ -1,4 +1,5 @@
-import { AIConnectionError, withAIUser } from '@/shared/infrastructure/ai/connections'
+import { aiErrorResponse, stopsAIWork } from '@/shared/infrastructure/ai/hosted-limit'
+import { withAIUser } from '@/shared/infrastructure/ai/connections'
 import { createClient } from '@/shared/db/supabase/server'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
@@ -144,6 +145,13 @@ export async function POST(req: NextRequest) {
             resume_version_id: resumeVersion.id,
         }
 
+        const { data: previousAnalysis } = await supabase
+            .from('document_analyses')
+            .select('analysis_status')
+            .eq('application_id', applicationId)
+            .eq('resume_version_id', resumeVersion.id)
+            .maybeSingle()
+
         const { error: pendingError } = await supabase
             .from('document_analyses')
             .upsert(
@@ -197,12 +205,16 @@ export async function POST(req: NextRequest) {
 
             return NextResponse.json({ analysis, resumeVersionId: resumeVersion.id })
         } catch (analysisError) {
+            // When AI was refused nothing about this analysis changed, so an earlier result stays usable.
+            const analysisStatus = !stopsAIWork(analysisError)
+                ? 'failed'
+                : previousAnalysis?.analysis_status === 'success' ? 'success' : 'not_analyzed'
             await supabase
                 .from('document_analyses')
                 .upsert(
                     {
                         ...analysisIdentity,
-                        analysis_status: 'failed',
+                        analysis_status: analysisStatus,
                         updated_at: new Date().toISOString(),
                     },
                     { onConflict: 'application_id,resume_version_id' },
@@ -210,7 +222,8 @@ export async function POST(req: NextRequest) {
             throw analysisError
         }
     } catch (error) {
-      if (error instanceof AIConnectionError) return Response.json({ error: error.message }, { status: 503 })
+      const aiError = aiErrorResponse(error)
+      if (aiError) return aiError
         console.error('Error in Job Fit analysis:', error)
         const message = error instanceof Error && error.message.includes('AI is not configured')
             ? error.message

@@ -12,6 +12,9 @@
 
 import { isModelAvailableSync, getValidatedModels } from './model-validator'
 
+/** `quota`: ApplyOS is out of Gemini allowance. `overloaded`: Google is busy. */
+export type RateLimitReason = 'quota' | 'overloaded'
+
 type TaskComplexity = 'SIMPLE' | 'MEDIUM' | 'COMPLEX'
 
 /**
@@ -36,6 +39,7 @@ interface RateLimitTracker {
   model: string
   limitedUntil: number | null
   retryAfter: number | null
+  reason: RateLimitReason | null
 }
 
 // Model tiers by complexity - Diversified to reduce rate limit impact
@@ -86,14 +90,20 @@ allModels.forEach((model) => {
     model,
     limitedUntil: null,
     retryAfter: null,
+    reason: null,
   })
 })
 
+/**
+ * ApplyOS's own Gemini key cannot serve a request right now. Requests that use
+ * a connected provider key never raise this; they raise AIConnectionError.
+ */
 export class AIRateLimitError extends Error {
   constructor(
     public readonly nextAvailableTime: number,
     public readonly allModelsLimited: boolean,
-    message: string = 'All AI models are rate limited'
+    message: string = 'All AI models are rate limited',
+    public readonly reason: RateLimitReason = 'quota'
   ) {
     super(message)
     this.name = 'AIRateLimitError'
@@ -118,6 +128,7 @@ export class ModelManager {
       if (!tracker.limitedUntil || tracker.limitedUntil <= now) {
         tracker.limitedUntil = null
         tracker.retryAfter = null
+        tracker.reason = null
         return model
       }
     }
@@ -143,6 +154,7 @@ export class ModelManager {
       if (!tracker.limitedUntil || tracker.limitedUntil <= now) {
         tracker.limitedUntil = null
         tracker.retryAfter = null
+        tracker.reason = null
         available.push(tracker.model)
       }
     })
@@ -160,7 +172,8 @@ export class ModelManager {
   static markModelRateLimited(
     model: string,
     retryAfterHeader?: string | null,
-    errorMessage?: string | null
+    errorMessage?: string | null,
+    reason: RateLimitReason = 'quota'
   ): void {
     const tracker = rateLimitTracker.get(model)
     if (!tracker) return
@@ -185,6 +198,7 @@ export class ModelManager {
 
     tracker.limitedUntil = now + retryAfterMs
     tracker.retryAfter = retryAfterMs
+    tracker.reason = reason
 
     console.warn(
       `[Model Manager] Model ${model} rate limited until ${new Date(tracker.limitedUntil).toISOString()} (${retryAfterMs}ms from now)`
@@ -205,6 +219,24 @@ export class ModelManager {
     })
 
     return nextTime === Infinity ? now : nextTime
+  }
+
+  /**
+   * Why a tier has no model left, and when its first one comes back. Returns
+   * null when no limit explains it (for example, no model is available to this key).
+   */
+  static getTierLimit(complexity: TaskComplexity): { nextAvailableTime: number; reason: RateLimitReason } | null {
+    const now = Date.now()
+    const limited = MODEL_TIERS[complexity].models
+      .map((model) => rateLimitTracker.get(model))
+      .filter((tracker): tracker is RateLimitTracker => !!tracker?.limitedUntil && tracker.limitedUntil > now)
+    if (limited.length === 0) return null
+
+    return {
+      nextAvailableTime: Math.min(...limited.map((tracker) => tracker.limitedUntil!)),
+      // One exhausted model is enough: only allowance, not patience, brings the full tier back.
+      reason: limited.some((tracker) => tracker.reason !== 'overloaded') ? 'quota' : 'overloaded',
+    }
   }
 
   /**
@@ -251,6 +283,7 @@ export class ModelManager {
     if (tracker) {
       tracker.limitedUntil = null
       tracker.retryAfter = null
+      tracker.reason = null
 
     }
   }
@@ -262,6 +295,7 @@ export class ModelManager {
     rateLimitTracker.forEach((tracker) => {
       tracker.limitedUntil = null
       tracker.retryAfter = null
+      tracker.reason = null
     })
 
   }

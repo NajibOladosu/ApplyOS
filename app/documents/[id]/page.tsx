@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
+import { offerAgentHandoff } from "@/components/agent-handoff/store"
 import { useRouter, useParams } from "next/navigation"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { Card } from "@/shared/ui/card"
@@ -100,7 +101,7 @@ type DocumentDetail = {
   report_generated_at: string | null
   parsed_data: ParsedDocument | null
   parsed_at: string | null
-  analysis_status: "not_analyzed" | "pending" | "success" | "failed"
+  analysis_status: "not_analyzed" | "pending" | "pending_analysis" | "success" | "failed"
   analysis_error: string | null
   application_id: string | null
 }
@@ -442,6 +443,7 @@ export default function DocumentDetailPage() {
       const payload = await res.json().catch(() => ({}))
 
       if (!res.ok) {
+        if (offerAgentHandoff(payload, { kind: "document-analysis", documentIds: [doc.id] })) return
         console.error("Analyze error:", payload)
         toast({
           variant: "destructive",
@@ -502,6 +504,7 @@ export default function DocumentDetailPage() {
       const payload = await res.json().catch(() => ({}))
 
       if (!res.ok) {
+        if (offerAgentHandoff(payload, { kind: "document-report", documentId: doc.id })) return
         console.error("Report error:", payload)
         toast({
           variant: "destructive",
@@ -572,7 +575,7 @@ export default function DocumentDetailPage() {
     return (
       <span className={cn(base, "border-border/70 bg-muted/60 text-muted-foreground")}>
         <Circle className="h-3 w-3" />
-        Not parsed
+        {doc.analysis_status === "pending_analysis" ? "Waiting for AI" : "Not parsed"}
       </span>
     )
   }
@@ -797,7 +800,9 @@ export default function DocumentDetailPage() {
             description={
               doc.analysis_status === "pending"
                 ? "Parsing usually takes a few seconds. This card fills in as soon as it finishes."
-                : "Parse the file to extract your roles, skills and dates — that is what drafts and matching read from."
+                : doc.analysis_status === "pending_analysis"
+                  ? "ApplyOS AI was at its limit when you uploaded this file. Parse it again, or let your own agent do it."
+                  : "Parse the file to extract your roles, skills and dates — that is what drafts and matching read from."
             }
             action={
               doc.analysis_status === "pending" ? undefined : (

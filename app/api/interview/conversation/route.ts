@@ -1,9 +1,10 @@
+import { aiErrorResponse, stopsAIWork } from '@/shared/infrastructure/ai/hosted-limit'
 import { NextRequest } from 'next/server'
 import { createClient } from '@/shared/db/supabase/server'
 import { ConversationManager, generateIntroductionPrompt, generateQuestionPrompt, generateConclusionPrompt, shouldAskFollowUp } from '@/modules/interviews/services/conversation.service'
 import { getQuestionsForSession, getInterviewSession, updateInterviewSession, createQuestionsForSession } from '@/modules/interviews/services/interview.service'
 import { generateInterviewQuestions, callGeminiWithFallback } from '@/shared/infrastructure/ai'
-import { AIConnectionError, isAIConfigured } from '@/shared/infrastructure/ai/connections'
+import { isAIConfigured } from '@/shared/infrastructure/ai/connections'
 import { rateLimitMiddleware, RATE_LIMITS } from '@/lib/middleware/rate-limit'
 import { MAX_LENGTHS } from '@/lib/validation'
 import type { QuestionCategory, InterviewSession } from '@/types/database'
@@ -124,6 +125,7 @@ export async function POST(request: NextRequest) {
                     throw new Error('AI generated empty questions list')
                 }
             } catch (genError) {
+                if (stopsAIWork(genError)) throw genError
                 console.error('Failed to auto-generate questions:', genError)
                 return new Response(
                     JSON.stringify({ error: 'No questions found and failed to generate new ones' }),
@@ -160,7 +162,8 @@ export async function POST(request: NextRequest) {
                 )
         }
     } catch (error) {
-        if (error instanceof AIConnectionError) return Response.json({ error: error.message }, { status: 503 })
+        const aiError = aiErrorResponse(error)
+        if (aiError) return aiError
         console.error('Error in conversation API:', error)
         return new Response(
             JSON.stringify({ error: 'Internal server error' }),
@@ -219,9 +222,12 @@ async function handleRespond(session: InterviewSession, manager: ConversationMan
     console.log('handleRespond started', { sessionId: session.id, userResponseLength: userResponse.length })
     const state = manager.getState()
 
-    // Save user response
+    // Save the response before asking AI, so a refused request never loses it. A retry
+    // finds it as the last turn and must not store it twice.
+    const lastTurn = state.turns[state.turns.length - 1]
+    const alreadySaved = lastTurn?.speaker === 'user' && lastTurn.content === userResponse
     try {
-        await manager.addTurn('user', userResponse)
+        if (!alreadySaved) await manager.addTurn('user', userResponse)
         console.log('User turn saved')
     } catch (err) {
         console.error('Failed to save user turn:', err)

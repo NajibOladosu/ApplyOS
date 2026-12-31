@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { offerAgentHandoff } from "@/components/agent-handoff/store"
 import { Button } from "@/shared/ui/button"
 import { Input } from "@/shared/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card"
@@ -152,6 +153,12 @@ export function NewInterviewModal({
       const data = await response.json()
 
       if (!response.ok) {
+        if (offerAgentHandoff(data, {
+          kind: 'interview-questions',
+          applicationId,
+          sessionType,
+          documentId: sessionType === 'resume_grill' ? selectedDocumentId : undefined,
+        })) return
         throw new Error(data.error || 'Failed to create interview session')
       }
 

@@ -1,4 +1,5 @@
-import { AIConnectionError, isAIConfigured } from '@/shared/infrastructure/ai/connections'
+import { aiErrorResponse } from '@/shared/infrastructure/ai/hosted-limit'
+import { isAIConfigured } from '@/shared/infrastructure/ai/connections'
 import { NextRequest, NextResponse } from "next/server"
 import { createClient as createSupabaseServerClient } from "@/shared/db/supabase/server"
 import { generateDocumentReport } from "@/shared/infrastructure/ai"
@@ -195,7 +196,8 @@ export async function POST(
       { status: 200 }
     )
   } catch (err) {
-    if (err instanceof AIConnectionError) return Response.json({ error: err.message }, { status: 503 })
+    const aiError = aiErrorResponse(err)
+    if (aiError) return aiError
     console.error("Error generating document report:", err)
     return NextResponse.json(
       { error: "Internal server error while generating report" },

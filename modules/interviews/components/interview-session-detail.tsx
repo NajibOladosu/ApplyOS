@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { offerAgentHandoff } from "@/components/agent-handoff/store"
 import { Button } from "@/shared/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card"
 import { Textarea } from "@/shared/ui/textarea"
@@ -131,6 +132,7 @@ export function InterviewSessionDetail({ sessionId, onComplete, onBack }: Interv
       const data = await response.json()
 
       if (!response.ok) {
+        if (offerAgentHandoff(data, { kind: "interview-answer", sessionId, questionId: currentQuestion.id })) return
         throw new Error(data.error || "Failed to submit answer")
       }
 
@@ -559,6 +561,7 @@ export function InterviewSessionDetail({ sessionId, onComplete, onBack }: Interv
                         </>
                       ) : (
                         <VoiceRecorder
+                          sessionId={sessionId}
                           onTranscriptionReceived={handleVoiceTranscription}
                           onError={handleVoiceError}
                           disabled={submitting}

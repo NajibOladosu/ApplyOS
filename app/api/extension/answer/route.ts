@@ -5,7 +5,8 @@ import { rateLimitMiddleware, RATE_LIMITS } from "@/lib/middleware/rate-limit"
 import { validateString, MAX_LENGTHS } from "@/lib/validation"
 import { authenticateRequest } from "../_lib/auth"
 import { profileToBackground } from "../_lib/profile-context"
-import { withAIUser, AIConnectionError } from "@/shared/infrastructure/ai/connections"
+import { withAIUser } from "@/shared/infrastructure/ai/connections"
+import { aiErrorResponse } from "@/shared/infrastructure/ai/hosted-limit"
 
 export const dynamic = "force-dynamic"
 
@@ -140,6 +141,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ answer })
   } catch (error) {
     console.error("Extension answer route error:", error)
-    return NextResponse.json({ error: error instanceof AIConnectionError ? error.message : "Failed to generate answer" }, { status: error instanceof AIConnectionError ? 503 : 500 })
+    return aiErrorResponse(error) ?? NextResponse.json({ error: "Failed to generate answer" }, { status: 500 })
   }
 }

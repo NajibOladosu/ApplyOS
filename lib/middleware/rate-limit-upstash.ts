@@ -119,7 +119,7 @@ export async function checkRateLimitUpstash(
   if (count > config.maxRequests) {
     const retryAfter = Math.max(1, Math.ceil((resetMs - Date.now()) / 1000))
     return NextResponse.json(
-      { error: config.message || 'Too many requests', retryAfter },
+      { error: config.message || 'Too many requests', code: 'APP_RATE_LIMIT', retryAfter },
       {
         status: 429,
         headers: {

@@ -78,7 +78,7 @@ export interface Document {
   updated_at: string
   report: DocumentReport | null
   report_generated_at: string | null
-  analysis_status: 'not_analyzed' | 'pending' | 'success' | 'failed'
+  analysis_status: 'not_analyzed' | 'pending' | 'pending_analysis' | 'success' | 'failed'
   analysis_error: string | null
   parsed_at: string | null
   application_id: string | null

@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, useRef } from "react"
+import { offerAgentHandoff } from "@/components/agent-handoff/store"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { Button } from "@/shared/ui/button"
 import { Input } from "@/shared/ui/input"
@@ -315,6 +316,7 @@ export default function ProfilePage() {
       })
       const result = await response.json().catch(() => null)
       if (!response.ok) {
+        if (offerAgentHandoff(result, { kind: "profile-import" })) return
         throw new Error(result?.error || "Could not extract details from this document.")
       }
       if (!result?.profile || typeof result.profile !== "object") {

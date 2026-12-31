@@ -35,7 +35,14 @@ export interface ClassifiedError {
   status: number | null
   retryable: boolean
   message: string
+  /**
+   * Why a `rate_limit` happened. `quota` means the key is out of allowance;
+   * `overloaded` means the provider is busy and the allowance is untouched.
+   */
+  limit?: LimitReason
 }
+
+export type LimitReason = 'quota' | 'overloaded'
 
 const RATE_LIMIT_STATUSES = new Set([429, 503])
 
@@ -50,17 +57,14 @@ export function classifyError(error: unknown): ClassifiedError {
     if (match) status = parseInt(match[1], 10)
   }
 
-  const overloadKeywords =
-    lower.includes('overloaded') ||
-    lower.includes('service unavailable') ||
-    lower.includes('rate limit') ||
-    lower.includes('quota exceeded')
+  const overloaded = lower.includes('overloaded') || lower.includes('service unavailable')
+  const outOfQuota =
+    lower.includes('rate limit') || lower.includes('quota exceeded') || lower.includes('resource_exhausted')
 
-  if (status != null && RATE_LIMIT_STATUSES.has(status)) {
-    return { category: 'rate_limit', status, retryable: true, message }
-  }
-  if (overloadKeywords) {
-    return { category: 'rate_limit', status, retryable: true, message }
+  if ((status != null && RATE_LIMIT_STATUSES.has(status)) || overloaded || outOfQuota) {
+    // The status is the provider's own verdict, so it wins over wording.
+    const limit: LimitReason = status === 429 ? 'quota' : status === 503 || overloaded ? 'overloaded' : 'quota'
+    return { category: 'rate_limit', status, retryable: true, message, limit }
   }
   if (status != null && status >= 500 && status < 600) {
     return { category: 'server_error', status, retryable: true, message }

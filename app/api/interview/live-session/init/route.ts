@@ -5,12 +5,19 @@ import {
   getQuestionsForSession,
 } from '@/modules/interviews/services/interview.service'
 import { generateSystemInstruction } from '@/lib/gemini-live/system-prompts'
-import { SPECIALIZED_MODELS } from '@/shared/infrastructure/ai/model-manager'
+import { AIRateLimitError, SPECIALIZED_MODELS } from '@/shared/infrastructure/ai/model-manager'
+import { aiErrorResponse } from '@/shared/infrastructure/ai/hosted-limit'
+import { retryAfterSeconds } from '@/shared/infrastructure/ai/retry-after'
 import { AIConnectionError, resolveAISource } from '@/shared/infrastructure/ai/connections'
 import { rateLimitMiddleware, RATE_LIMITS } from '@/lib/middleware/rate-limit'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
+
+async function errorDetails(response: Response): Promise<unknown> {
+  const body = await response.json().catch(() => null) as { error?: { details?: unknown } } | null
+  return body?.error?.details
+}
 
 /**
  * POST /api/interview/live-session/init
@@ -223,6 +230,16 @@ export async function POST(request: NextRequest) {
           newSessionExpireTime: new Date(Date.now() + 60_000).toISOString(),
         }),
       })
+      if (!response.ok && audio.source === 'applyos') {
+        // ApplyOS's own key: there is nothing for the user to check in Settings.
+        const status = response.status
+        if (status === 429 || status === 503) {
+          const reason = status === 429 ? 'quota' : 'overloaded'
+          const wait = Number(retryAfterSeconds({ errorDetails: await errorDetails(response) }, reason))
+          throw new AIRateLimitError(Date.now() + wait * 1000, true, undefined, reason)
+        }
+        throw new AIConnectionError(`ApplyOS voice is unavailable right now (HTTP ${status}). Try again later or select another audio source in Settings.`)
+      }
       if (!response.ok) throw new AIConnectionError(`Gemini voice connection failed (HTTP ${response.status}). Check its API billing in Settings.`)
       const body = await response.json() as { name?: string }
       if (!body.name) throw new AIConnectionError('Gemini did not issue a voice session credential.')
@@ -274,6 +291,8 @@ export async function POST(request: NextRequest) {
       {
         token,
         provider,
+        // Lets the client tell ApplyOS's allowance from the user's own when the socket closes on quota.
+        hosted: audio.source === 'applyos',
         sessionId,
         questions: questions.map((q) => ({
           id: q.id,
@@ -289,9 +308,6 @@ export async function POST(request: NextRequest) {
     )
   } catch (error) {
     console.error('Error initializing live session:', error instanceof AIConnectionError ? error.message : 'Unexpected error')
-    return NextResponse.json(
-      { error: error instanceof AIConnectionError ? error.message : 'Internal server error' },
-      { status: error instanceof AIConnectionError ? 503 : 500 }
-    )
+    return aiErrorResponse(error) ?? NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
 }
