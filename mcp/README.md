@@ -1,5 +1,7 @@
 # ApplyOS MCP server
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-najiboladosu-applyos-0bec39f7/badge.svg)](https://www.tensorblock.co/mcp/servers/github-najiboladosu-applyos-0bec39f7)
+
 Use ApplyOS from any coding agent that supports the [Model Context Protocol](https://modelcontextprotocol.io): Claude Code, Codex, Cursor, VS Code, Gemini CLI and others. Your agent can track applications, tailor resumes, write cover letters, answer application questions, maintain your profile and hold mock interviews.
 
 It works in two ways:
