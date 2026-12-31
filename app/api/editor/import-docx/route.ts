@@ -11,8 +11,7 @@ export const maxDuration = 30
 /**
  * Given a documentId, fetches the original DOCX from Supabase Storage and
  * returns a TipTap JSON document. RLS guarantees the user can only access
- * their own files. We use the service-side client to read the storage bucket
- * after we have verified ownership of the documents row.
+ * their own files, both in the documents table and in the storage bucket.
  */
 export async function POST(req: NextRequest) {
     try {
@@ -57,14 +56,21 @@ export async function POST(req: NextRequest) {
             return new NextResponse("Document file URL is not from a trusted storage host", { status: 400 })
         }
 
-        const fileResponse = await fetch(doc.file_url)
-        if (!fileResponse.ok) {
-            return new NextResponse(`Failed to fetch document: ${fileResponse.status}`, {
-                status: 502,
-            })
+        // The documents bucket is private, so the stored public URL cannot be
+        // fetched directly. Download the object through the user's own client.
+        const marker = "/storage/v1/object/public/documents/"
+        const encodedPath = new URL(doc.file_url).pathname.split(marker)[1]
+        const filePath = encodedPath ? decodeURIComponent(encodedPath) : ""
+        if (!filePath.startsWith(`${user.id}/`)) {
+            return new NextResponse("Invalid document storage path", { status: 400 })
         }
-        const arrayBuffer = await fileResponse.arrayBuffer()
-        const buffer = Buffer.from(arrayBuffer)
+        const { data: file, error: downloadError } = await supabase.storage
+            .from("documents")
+            .download(filePath)
+        if (downloadError || !file) {
+            return new NextResponse("Failed to download document", { status: 502 })
+        }
+        const buffer = Buffer.from(await file.arrayBuffer())
 
         const json = await docxBufferToTipTap(buffer)
 

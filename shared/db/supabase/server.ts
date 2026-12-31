@@ -1,8 +1,23 @@
 import 'server-only'
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
-import { cookies } from 'next/headers'
+import { createClient as createSupabaseClient } from '@supabase/supabase-js'
+import { cookies, headers } from 'next/headers'
 import { PREVIEW_ENABLED, createPreviewClient } from './preview'
 
+/**
+ * Supabase access tokens are JWTs. Other `Authorization: Bearer` values reach
+ * this helper too (cron routes send CRON_SECRET), and those must never be
+ * forwarded to PostgREST as if they were a user session.
+ */
+const USER_ACCESS_TOKEN = /^Bearer [\w-]+\.[\w-]+\.[\w-]+$/
+
+/**
+ * Server client for the signed-in user.
+ *
+ * Browsers authenticate with the Supabase SSR cookies. Clients without a cookie
+ * jar (the extension, the ApplyOS MCP server) send the same user access token as
+ * a Bearer header. Both use the anon key, so RLS applies identically.
+ */
 export async function createClient() {
   const cookieStore = await cookies()
 
@@ -59,6 +74,18 @@ export async function createClient() {
   // API routes (`.map((row) => …)` loses its inferred parameter type).
   if (PREVIEW_ENABLED) {
     return createPreviewClient() as typeof realClient
+  }
+
+  const authorization = (await headers()).get('authorization')
+  if (authorization && USER_ACCESS_TOKEN.test(authorization)) {
+    return createSupabaseClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        global: { headers: { Authorization: authorization } },
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      }
+    ) as typeof realClient
   }
 
   return realClient

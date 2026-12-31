@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/shared/db/supabase/server";
 import { rateLimitMiddleware, RATE_LIMITS } from "@/lib/middleware/rate-limit";
+import { deleteUserAIData } from "@/shared/infrastructure/ai/connections";
 
 /**
  * Secure account deletion endpoint.
@@ -58,26 +59,17 @@ export async function POST(request: NextRequest) {
     const rateLimitResponse = await rateLimitMiddleware(request, RATE_LIMITS.auth, async () => userId);
     if (rateLimitResponse) return rateLimitResponse;
 
-    // Step 1: Delete from public.users; cascades will remove related data
-    console.log(`3️⃣  Deleting user profile and related data...`);
-    const { error: deleteUserError } = await supabase
-      .from("users")
-      .delete()
-      .eq("id", userId);
-
-    if (deleteUserError) {
-      console.error(`   ✗ Database deletion error:`, deleteUserError);
-      return NextResponse.json(
-        { error: "Failed to delete account" },
-        { status: 500 }
-      );
+    try {
+      await deleteUserAIData(userId);
+    } catch (error) {
+      console.error("Could not remove saved AI credentials during account deletion:", error);
+      return NextResponse.json({ error: "Failed to remove AI connections" }, { status: 500 });
     }
 
-    console.log(`   ✓ User profile deleted from public.users`);
-
-    // Step 2: Delete from auth.users using service role key
-    // This is required to actually remove the auth user from Supabase Auth
-    console.log(`4️⃣  Deleting auth user...`);
+    // Delete the auth user with the service role key. public.users references
+    // auth.users ON DELETE CASCADE, so the profile and its related data go with it.
+    // Browser roles have no DELETE privilege on public.users.
+    console.log(`3️⃣  Deleting auth user...`);
 
     const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;

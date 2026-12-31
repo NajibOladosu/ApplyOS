@@ -41,6 +41,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const validStatuses = ['draft', 'submitted', 'in_review', 'interview', 'offer', 'rejected'];
+    if (
+      typeof applicationTitle !== 'string' ||
+      applicationTitle.length > 1000 ||
+      !validStatuses.includes(previousStatus) ||
+      !validStatuses.includes(newStatus)
+    ) {
+      return NextResponse.json({ error: 'Invalid status update' }, { status: 400 });
+    }
+
     // Verify the application belongs to the user and get company
     const { data: app, error: appError } = await supabase
       .from('applications')

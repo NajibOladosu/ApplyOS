@@ -34,9 +34,9 @@ export async function POST(request: NextRequest) {
     )
     if (rateLimitResponse) return rateLimitResponse
 
-    // Get email from request body or use user's email
-    const { email } = await request.json().catch(() => ({}));
-    const userEmail = email || user.email;
+    // Only ever send to the signed-in user's own address; accepting a recipient
+    // from the body would turn this into an open relay on our verified domain.
+    const userEmail = user.email;
 
     if (!userEmail) {
       return NextResponse.json(

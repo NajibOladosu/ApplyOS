@@ -24,7 +24,7 @@ ApplyOS is an AI-assisted job and scholarship application manager. It combines a
 | Application | Next.js 16 App Router, React 19, TypeScript |
 | UI | Tailwind CSS, Radix UI, TipTap, Framer Motion, React Three Fiber |
 | Data and auth | Supabase PostgreSQL, Auth, Storage, Row Level Security |
-| AI | Google Gemini with model fallback, telemetry, and retry support |
+| AI | ApplyOS Gemini by default; user-owned Claude, OpenAI, or Gemini API connections |
 | Email | Resend and React Email |
 | Testing | Vitest, Testing Library, Playwright |
 | Deployment | Vercel |
@@ -39,6 +39,7 @@ lib/                     Security, validation, parsing, editor, blog, and rate-l
 supabase/migrations/     PostgreSQL schema, RLS, triggers, and security migrations
 content/blog/            MDX blog posts
 extension/               Browser extension: autofill, job capture, tracking, reminders
+mcp/                     MCP server package: use ApplyOS from any coding agent
 tests/                   Unit, integration, and end-to-end tests
 ```
 
@@ -73,6 +74,14 @@ GEMINI_API_KEY=
 ```
 
 For email, cron jobs, server-side administration, and unsubscribe links, also configure `RESEND_API_KEY`, `RESEND_DOMAIN`, `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, and `UNSUBSCRIBE_SIGNING_SECRET` as applicable. Never expose server-only credentials in the browser.
+
+### User-owned AI connections
+
+Apply `supabase/migrations/035_user_ai_connections.sql` and set `AI_CONNECTION_ENCRYPTION_KEY` to a stable, base64-encoded 32-byte secret (`openssl rand -base64 32`). `SUPABASE_SERVICE_ROLE_KEY` is required for the server-only connection store. Back up the encryption key securely: losing it makes saved API keys unreadable. Deploy the migration and environment variable before exposing Settings to users.
+
+Settings shows ChatGPT plan access separately from Claude, OpenAI, and Gemini API keys. ChatGPT plan access remains unavailable until ApplyOS has OpenAI partner approval. API keys support separate text and voice sources. Existing users stay on ApplyOS Gemini. Claude text requires a user-owned OpenAI or Gemini voice source. Claude Max and Team members may claim monthly Claude API credits in a linked Claude Console organization, and keys from that organization can use those credits before other API credits. OpenAI and Gemini keys use their separate API billing arrangements. A missing or rejected selected connection fails without switching to ApplyOS billing. The browser receives only connection metadata and short-lived voice session credentials, never saved API keys. Disconnecting a selected provider keeps the selection so the failure stays visible until the user reconnects or explicitly chooses another source.
+
+ApplyOS does not create provider consumer-app conversations. Generated results saved in ApplyOS remain subject to ApplyOS account deletion; provider API data retention is governed by each provider. Consumer subscription sign-in is unavailable until ApplyOS has the relevant provider approval.
 
 ## Database and storage
 
@@ -109,6 +118,17 @@ npm run package             # Deterministic Chrome Web Store zip
 
 See [extension/README.md](extension/README.md) for the extension's architecture, permissions documentation, and loading instructions.
 
+The MCP server is also a separate package:
+
+```bash
+cd mcp
+npm ci
+npm run check               # Typecheck, unit and protocol tests, packed-install smoke test
+npm pack                    # Build an installable tarball
+```
+
+See [mcp/README.md](mcp/README.md) for installation, sign-in, client setup, security, and release steps, and [mcp/COVERAGE.md](mcp/COVERAGE.md) for the features it covers.
+
 Integration and end-to-end tests require isolated Supabase credentials. See [tests/README.md](tests/README.md) and [docs/TESTING.md](docs/TESTING.md) before running them against any shared environment.
 
 ## Key HTTP surfaces
@@ -117,6 +137,7 @@ Integration and end-to-end tests require isolated Supabase credentials. See [tes
 - `POST /api/apply-kit/parse` parses a URL or pasted job description; it is SSRF guarded.
 - `POST /api/cover-letter/generate` and the question routes generate application materials.
 - `POST /api/extension/answer` and `POST /api/extension/profile/import` power the browser extension: grounded AI answers for application questions, and resume-to-profile import.
+- `GET /api/mcp/config` returns the public Supabase URL and anon key that the MCP server needs for sign-in.
 - `POST /api/interview/*` creates, conducts, scores, and reports interview sessions.
 - `GET /api/analytics/*` supplies application metrics and status-flow data.
 - `POST /api/cron/*` runs authenticated scheduled maintenance, deadline, digest, and AI-retry tasks.
@@ -127,6 +148,7 @@ Route handlers should authenticate users, rate limit sensitive operations, valid
 
 - Supabase Row Level Security isolates user-owned data and storage objects.
 - `proxy.ts` provides authentication gates, session handling, a per-request CSP nonce, CORS allowlisting, HSTS in production, and protective response headers.
+- API routes accept either the web session cookie or a user's Supabase access token as a bearer token. Row Level Security and rate limits apply the same way to both.
 - Sensitive endpoints use route-level rate limiting. With `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, the limiter uses Upstash; otherwise it falls back safely to in-memory limiting. See [TODO_UPSTASH_UPGRADE.md](TODO_UPSTASH_UPGRADE.md).
 - Cron handlers require `CRON_SECRET`.
 - User-supplied URLs are validated before server-side retrieval.

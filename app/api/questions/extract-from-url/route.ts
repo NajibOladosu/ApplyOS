@@ -1,12 +1,12 @@
+import { AIConnectionError, isAIConfigured } from '@/shared/infrastructure/ai/connections'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/shared/db/supabase/server'
 import { callGeminiWithFallback } from '@/shared/infrastructure/ai'
 import { AIRateLimitError } from '@/shared/infrastructure/ai/model-manager'
 import { rateLimitMiddleware, RATE_LIMITS } from '@/lib/middleware/rate-limit'
-import { isPublicHttpUrl } from '@/lib/security/url-validator'
+import { fetchPublicUrl, isPublicHttpUrl } from '@/lib/security/url-validator'
 import { htmlToText } from '@/lib/parsing/html-to-text'
 
-const aiConfigured = !!process.env.GEMINI_API_KEY
 
 export const dynamic = 'force-dynamic'
 
@@ -44,17 +44,6 @@ export async function POST(request: NextRequest) {
       async () => user.id
     )
     if (rateLimitResponse) return rateLimitResponse
-
-    // Check if Gemini AI is configured
-    if (!aiConfigured) {
-      return NextResponse.json(
-        {
-          error: 'AI service not configured. Please add Gemini API key to enable question extraction.',
-          questions: [],
-        },
-        { status: 200 }
-      )
-    }
 
     // Parse request body
     const body = await request.json()
@@ -94,31 +83,30 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid URL: blocked host' }, { status: 400 })
     }
 
+    if (!(await isAIConfigured())) {
+      return NextResponse.json(
+        { error: 'AI question extraction is unavailable. Check your AI source in Settings.', questions: [] },
+        { status: 503 }
+      )
+    }
+
     // Fetch the URL content
     let htmlContent: string
     try {
-      // lgtm [js/request-forgery]
-      // CodeQL [js/request-forgery]: URL is validated by isPublicHttpUrl() (which
-      // performs protocol + literal-hostname + DNS-resolution checks against
-      // private/internal ranges) AND by the inline barrier above. Both must pass
-      // before this fetch executes. Static taint analysis cannot trace through
-      // the async validator, but the runtime guarantees are equivalent to an
-      // explicit hostname allowlist.
-      const response = await fetch(reparsed.href, {
-        redirect: 'error',
+      // fetchPublicUrl re-validates every resolved address at connect time (no DNS
+      // rebinding window), does not follow redirects, and caps the body size.
+      const response = await fetchPublicUrl(reparsed.href, {
         headers: {
           'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
         },
-        // Set a timeout
-        signal: AbortSignal.timeout(10000), // 10 seconds
       })
 
-      if (!response.ok) {
+      if (response.status < 200 || response.status >= 300) {
         throw new Error(`HTTP error! status: ${response.status}`)
       }
 
-      const contentType = response.headers.get('content-type')
+      const contentType = response.contentType
       if (!contentType || !contentType.includes('text/html')) {
         return NextResponse.json(
           { error: 'URL does not point to an HTML page' },
@@ -126,7 +114,7 @@ export async function POST(request: NextRequest) {
         )
       }
 
-      htmlContent = await response.text()
+      htmlContent = response.body
     } catch (error) {
       console.error('Error fetching URL:', error)
       return NextResponse.json(
@@ -277,6 +265,7 @@ Extract ALL the open-ended questions found on this page:`
         questions: validQuestions,
       })
     } catch (error) {
+      if (error instanceof AIConnectionError) return Response.json({ error: error.message }, { status: 503 })
       if (error instanceof AIRateLimitError) {
         const retryAfter = Math.max(1, Math.ceil((error.nextAvailableTime - Date.now()) / 1000))
         return NextResponse.json(
@@ -294,6 +283,7 @@ Extract ALL the open-ended questions found on this page:`
       )
     }
   } catch (error) {
+    if (error instanceof AIConnectionError) return Response.json({ error: error.message }, { status: 503 })
     console.error('Unexpected error in extract-from-url:', error)
     return NextResponse.json(
       { error: 'Internal server error' },

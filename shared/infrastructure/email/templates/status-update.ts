@@ -3,7 +3,7 @@
  * Sent when an application status changes
  */
 
-import { baseTemplate } from './base';
+import { baseTemplate, escapeHtml } from './base';
 import { StatusUpdateEmailData } from '../types';
 import { signUnsubscribeToken } from '../unsubscribe-token';
 
@@ -45,31 +45,31 @@ export const statusUpdateEmailTemplate = (
   const content = `
     <h2>Application Status Updated ${statusEmoji}</h2>
 
-    <p>Hi ${data.userName},</p>
+    <p>Hi ${escapeHtml(data.userName)},</p>
 
     <p>
-      Your application for <strong>${data.applicationTitle}</strong> has been updated.
+      Your application for <strong>${escapeHtml(data.applicationTitle)}</strong> has been updated.
     </p>
 
     <div class="card">
-      <div class="card-title">${data.applicationTitle}</div>
-      ${data.company ? `<div class="card-meta">${data.company}</div>` : ''}
+      <div class="card-title">${escapeHtml(data.applicationTitle)}</div>
+      ${data.company ? `<div class="card-meta">${escapeHtml(data.company)}</div>` : ''}
       <div class="card-meta" style="margin-bottom: 16px;">Updated on ${data.timestamp.toLocaleDateString()}</div>
 
       <p style="margin-bottom: 12px;">
         Status changed from:<br>
-        <span class="status-badge ${getStatusBadgeClass(data.previousStatus)}">
-          ${data.previousStatus.replace(/_/g, ' ')}
+        <span class="status-badge ${escapeHtml(getStatusBadgeClass(data.previousStatus))}">
+          ${escapeHtml(data.previousStatus.replace(/_/g, ' '))}
         </span>
         &nbsp;&nbsp;→&nbsp;&nbsp;
-        <span class="status-badge ${statusBadgeClass}">
-          ${data.newStatus.replace(/_/g, ' ')}
+        <span class="status-badge ${escapeHtml(statusBadgeClass)}">
+          ${escapeHtml(data.newStatus.replace(/_/g, ' '))}
         </span>
       </p>
     </div>
 
     <p style="text-align: center;">
-      <a href="${appUrl}/applications/${data.applicationTitle.toLowerCase().replace(/\s+/g, '-')}" class="button">
+      <a href="${appUrl}/applications/${encodeURIComponent(data.applicationTitle.toLowerCase().replace(/\s+/g, '-'))}" class="button">
         View Application
       </a>
     </p>

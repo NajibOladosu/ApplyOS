@@ -1,8 +1,10 @@
+import { AIConnectionError } from '@/shared/infrastructure/ai/connections'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/shared/db/supabase/server'
 import { callGeminiWithFallback } from '@/shared/infrastructure/ai'
 import { AIRateLimitError } from '@/shared/infrastructure/ai/model-manager'
 import { rateLimitMiddleware, RATE_LIMITS } from '@/lib/middleware/rate-limit'
+import { matchAnswersToQuestions } from '@/modules/interviews/lib/match-answers'
 import type { InterviewSession, InterviewQuestion, InterviewAnswer } from '@/types/database'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
@@ -101,18 +103,15 @@ export async function POST(request: NextRequest) {
     }
 
     // Extract user responses (filter for user turns only)
-    const userTurns = turns.filter((t) => t.speaker === 'user')
+    const matched = matchAnswersToQuestions(questions, turns)
 
-    console.log(`Generating report for session ${sessionId}: ${userTurns.length} user responses, ${questions.length} questions`)
+    console.log(`Generating report for session ${sessionId}: ${matched.length} answers, ${questions.length} questions`)
 
     // Score each answer
     const answers: InterviewAnswer[] = []
     let totalScore = 0
 
-    for (let i = 0; i < Math.min(userTurns.length, questions.length); i++) {
-      const question = questions[i]
-      const userTurn = userTurns[i]
-
+    for (const { question, turn: userTurn } of matched) {
       try {
         // Generate scoring prompt (matches enhanced evaluateInterviewAnswer format)
         const prompt = `You are an expert interview evaluator. Score the following answer to an interview question.
@@ -226,12 +225,12 @@ Be honest with your scoring. Don't inflate or deflate scores.`
         answers.push(answer)
         totalScore += evaluation.overall_score
 
-        console.log(`Scored Q${i + 1}: ${evaluation.overall_score}/10`)
+        console.log(`Scored Q${question.question_order}: ${evaluation.overall_score}/10`)
       } catch (error) {
         if (error instanceof AIRateLimitError) {
           throw error
         }
-        console.error(`Error scoring question ${i + 1}:`, error)
+        console.error(`Error scoring question ${question.question_order}:`, error)
         // Continue with other questions
       }
     }
@@ -269,6 +268,7 @@ Be honest with your scoring. Don't inflate or deflate scores.`
       { status: 200 }
     )
   } catch (error) {
+    if (error instanceof AIConnectionError) return Response.json({ error: error.message }, { status: 503 })
     if (error instanceof AIRateLimitError) {
       const retryAfter = Math.max(1, Math.ceil((error.nextAvailableTime - Date.now()) / 1000))
       return NextResponse.json(

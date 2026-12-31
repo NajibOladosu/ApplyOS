@@ -86,3 +86,6 @@ Thumbs.db
 # Extension build output and store upload artifacts
 extension/dist/
 extension/*.zip
+
+# MCP server package tarballs (dist/ is already ignored)
+mcp/*.tgz
