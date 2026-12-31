@@ -133,8 +133,9 @@ export default function McpPage() {
               Or run it on your computer
             </h2>
             <p className="mt-3 max-w-[60ch] text-base leading-relaxed text-muted-foreground">
-              The local server has the same tools. It can also read and save files in one folder that you choose, and it
-              works with clients that cannot open a sign-in page.
+              The local server has the same tools, and two more that let ApplyOS read a public job page from its link. It can
+              also read and save files in one folder that you choose, and it works with clients that cannot open a sign-in
+              page.
             </p>
             <details className="group mt-6">
               <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg border border-border bg-card px-5 text-[15px] font-medium text-foreground transition-colors duration-200 hover:border-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-strong [&::-webkit-details-marker]:hidden">

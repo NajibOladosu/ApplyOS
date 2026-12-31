@@ -21,6 +21,7 @@ The tools send ApplyOS what each call contains, such as job posts, drafts and fi
 ## Limits
 
 - ApplyOS never submits an application to an employer.
+- ApplyOS does not open job links here. The app reads the page if it can, or you paste the text.
 - Files can be up to about 2.8 MB. Larger ones can be uploaded on the website.
 - Live voice interviews run in your browser on the ApplyOS website.
 

@@ -2,7 +2,7 @@
 
 `https://www.applyos.io/api/mcp` lets AI apps work in an ApplyOS account over Streamable HTTP. People connect by adding that address to their app, signing in to ApplyOS and choosing what the app may do.
 
-It runs inside the ApplyOS web app and uses the tools from `mcp/src`. The npm package `applyos-mcp` serves the same tools over stdio and is released separately.
+It runs inside the ApplyOS web app and uses the tools from `mcp/src`. The npm package `applyos-mcp` serves them over stdio, together with two that only it has, and is released separately. See [What it retrieves](#what-it-retrieves).
 
 ## How it works
 
@@ -43,7 +43,7 @@ AI app ── opaque MCP token ──> /api/mcp ── user's own ApplyOS sessio
 | --- | --- | --- |
 | `applyos:read` | Read only | Tools that only read |
 | `applyos:draft` | Read and draft | Also AI drafts and exports that change no record |
-| `applyos:write` | Read, draft and edit | All 59 tools |
+| `applyos:write` | Read, draft and edit | All 57 tools |
 
 Each scope includes the ones above it. A call outside the scope returns HTTP 403 with the scope that is needed.
 
@@ -54,6 +54,21 @@ Each scope includes the ones above it. A call outside the scope returns HTTP 403
 | Connection | 180 days at most, 20 for each user (the least recently used one goes first) |
 | Unsaved resume draft | 24 hours, 20 for each user |
 | Unused app registration | 30 days |
+
+## What it retrieves
+
+Section 3.F of the [Claude directory policy](https://support.claude.com/en/articles/13145358-anthropic-software-directory-policy) requires developers to own or control the endpoints their software connects to and the external resources it retrieves or renders. So no hosted tool makes ApplyOS open a page that the user or the model names:
+
+- `job_parse` and `questions_extract_from_url` are not listed, and calling them fails as for any unknown tool. The npm package and the website keep them.
+- `apply_kit_run` takes the text of the posting and refuses an address.
+- `applications_create` and `applications_update` save the address of a posting as text. Nothing opens it.
+- Document tools read files only from ApplyOS's own Supabase storage, and the PDF export blocks every network request.
+
+The AI app can still open a posting with its own tools, or the user can paste it.
+
+Two tests in `mcp/test/` guard this. `hosted.test.ts` fails when another hosted tool has a URL argument, and `coverage.test.ts` fails when another API route uses `fetchPublicUrl`. A tool that takes an address as plain text, or a route that fetches in another way, needs a manual check.
+
+Tools marked "Uses AI quota" send content to the API of Google Gemini, OpenAI or Anthropic, depending on the user's AI source. ApplyOS holds or is given the key, but does not own those services. Describe this in the submission instead of leaving it out.
 
 ## Configuration
 
@@ -99,6 +114,8 @@ Each step can be stopped or undone before the next one.
 
 ## Submitting to the Claude directory
 
+Give only ApplyOS contacts in this and the OpenAI submission, never a personal email address or phone number.
+
 There are two submissions at <https://claude.ai/directory/manage>. Both need a paid Claude plan, and the plugin also needs GitHub connected with push access to this repository. Submit after step 5, because reviewers use the live server.
 
 **MCP connector**
@@ -108,7 +125,7 @@ There are two submissions at <https://claude.ai/directory/manage>. Both need a p
 | Server URL | `https://www.applyos.io/api/mcp` |
 | Sign-in | OAuth 2.0 with dynamic client registration |
 | Documentation, privacy policy | `https://www.applyos.io/mcp`, `https://www.applyos.io/privacy` |
-| Support | `https://github.com/NajibOladosu/ApplyOS/issues` |
+| Support | `support@applyos.io`, `https://github.com/NajibOladosu/ApplyOS/issues` |
 | Icon | `plugins/applyos-claude/assets/applyos-mcp.png` |
 | Test account | A verified account with sample applications, a resume and an interview. Create it for the review and enter its password only in the form |
 
@@ -120,6 +137,8 @@ There are two submissions at <https://claude.ai/directory/manage>. Both need a p
 | Plugin path | `plugins/applyos-claude` |
 
 Before each submission, run `claude plugin validate plugins/applyos-claude`. For a new version, raise the version in both hosted `plugin.json` files, `server.json` and `HOSTED_VERSION` together.
+
+Tell Anthropic about later changes to tools, descriptions or connected services, as section 3.H of the policy requires.
 
 Reviewers reject tool descriptions that tell the model how to behave. Descriptions say what a tool does, and guidance goes into the server instructions in `mcp/src/server.ts`. `mcp/test/descriptions.test.ts` checks this.
 

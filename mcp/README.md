@@ -18,9 +18,10 @@ The shared ApplyOS AI has a daily allowance. When it runs out, your agent can st
 | Setup | Add `https://www.applyos.io/api/mcp` to your client and sign in in the browser | Install from npm and run `applyos-mcp login` |
 | Clients | Those that support remote MCP servers with OAuth, such as Claude, ChatGPT, Codex, Cursor and VS Code | Any client that can start a command |
 | Files | The agent passes file contents, about 2.8 MB for each request | Also one folder on your computer that you choose |
+| Job links | Your AI app opens the page, or you paste the text | ApplyOS can also open public pages |
 | Access | Chosen when you connect. Disconnect in ApplyOS Settings | `APPLYOS_ACCESS`. Sign out with `applyos-mcp logout` |
 
-Both have the same tools. Setup for the hosted server is at <https://www.applyos.io/mcp>. The rest of this page is about the local server.
+Otherwise both have the same tools. Setup for the hosted server is at <https://www.applyos.io/mcp>. The rest of this page is about the local server.
 
 ## Requirements
 

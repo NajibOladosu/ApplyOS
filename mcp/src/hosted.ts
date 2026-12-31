@@ -30,8 +30,20 @@ const hostedFile = documentFile.omit({ localFile: true })
   .extend({ contentBase64: base64.optional().describe('Content of any supported file, up to about 2.8 MB.') })
   .describe('Exactly one of text or contentBase64 is required.')
 
-/** Arguments that name a folder on the user's computer make no sense on a server. */
-const HOSTED_TOOLS: Record<string, (tool: Tool) => Partial<Tool>> = {
+/**
+ * The Claude directory accepts only servers that retrieve resources their developer controls
+ * (Software Directory Policy, 3.F). These tools make ApplyOS fetch any page the user names, so
+ * only the npm package has them. Here the AI app reads the page and passes on the text.
+ */
+const NOT_HOSTED = new Set(['job_parse', 'questions_extract_from_url'])
+
+/** Removes arguments that name a folder on the user's computer or a page for ApplyOS to fetch. */
+const ADAPTED: Record<string, (tool: Tool) => Partial<Tool>> = {
+  apply_kit_run: (tool) => ({
+    description: 'Creates an application from the pasted text of a job posting, links a resume, then runs Job Fit and writes a cover letter. ApplyOS does not open web pages here; applications_update can add the address of the posting. If a later step fails, the application is kept and the failure is listed in "errors". job_fit_analyze and cover_letter_generate run those steps again for the existing application, while a repeated apply_kit_run starts over.',
+    // Without an address there is no duplicate to look for.
+    input: tool.input.omit({ url: true, allowDuplicate: true }).required({ text: true }),
+  }),
   documents_upload: () => ({
     description: 'Uploads 1 to 5 files, about 2.8 MB in total, to the user\'s ApplyOS documents and analyzes them with AI. Larger files can be uploaded on the ApplyOS website.',
     input: z.strictObject({ files: z.array(hostedFile).min(1).max(5) }),
@@ -47,9 +59,9 @@ const HOSTED_TOOLS: Record<string, (tool: Tool) => Partial<Tool>> = {
   }),
 }
 
-export function hostedTool(tool: Tool): Tool {
-  return { ...tool, ...HOSTED_TOOLS[tool.name]?.(tool) }
-}
+export const hostedTools: Tool[] = allTools
+  .filter((tool) => !NOT_HOSTED.has(tool.name))
+  .map((tool) => ({ ...tool, ...ADAPTED[tool.name]?.(tool) }))
 
 /** The lowest access level that can run every tool this request calls, or null if it calls none. */
 export function accessNeeded(body: unknown): AccessLevel | null {
@@ -58,7 +70,7 @@ export function accessNeeded(body: unknown): AccessLevel | null {
   for (const message of Array.isArray(body) ? body : [body]) {
     const { method, params } = (message ?? {}) as { method?: unknown; params?: { name?: unknown } | null }
     if (method !== 'tools/call') continue
-    const tool = allTools.find(({ name }) => name === params?.name)
+    const tool = hostedTools.find(({ name }) => name === params?.name)
     const level = levels.find((candidate) => !tool || ALLOWED[candidate].includes(tool.effect)) ?? 'full'
     if (!needed || levels.indexOf(level) > levels.indexOf(needed)) needed = level
   }
@@ -82,7 +94,7 @@ export interface HostedCall {
 export async function serveHosted({ request, body, access, appUrl, sessions, drafts }: HostedCall): Promise<Response> {
   const server = createServer(
     { access, appUrl, toolsets: TOOLSETS }, new ApiClient(sessions), new FileAccess(),
-    { version: HOSTED_VERSION, drafts, adapt: hostedTool, signIn: RECONNECT },
+    { version: HOSTED_VERSION, drafts, tools: hostedTools, signIn: RECONNECT },
   )
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined })
   await server.connect(transport)
