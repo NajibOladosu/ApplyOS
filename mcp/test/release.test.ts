@@ -70,7 +70,50 @@ describe('release files', () => {
     }
   })
 
-  it.each(['applyos', 'applyos-claude'])('names only real tools in the skill of %s', async (plugin) => {
+  it('meet the submission rules of the OpenAI plugin directory', async () => {
+    const dir = 'plugins/applyos-openai'
+    const files = await readdir(root + dir, { recursive: true })
+    expect(files.filter((file) => path.extname(file) || path.basename(file) === 'LICENSE').sort()).toEqual([
+      'LICENSE', 'README.md', 'assets/applyos-mcp.png', 'mcp.json', 'plugin.json', 'skills/applyos/SKILL.md',
+    ])
+    // https://developers.openai.com/plugins/deploy/submission#configure-authentication-for-submission
+    const site = new URL(HOSTED_URL).origin
+    expect((await json(`${dir}/mcp.json`)).mcpServers).toEqual({
+      applyos: {
+        type: 'streamable-http', url: HOSTED_URL,
+        extensions: { 'com.openai': { auth: {
+          type: 'oauth', authorizationUrl: `${site}/oauth/authorize`, tokenUrl: `${site}/api/oauth/token`,
+          registrationUrl: `${site}/api/oauth/register`, client: { mode: 'dcr' },
+        } } },
+      },
+    })
+
+    const plugin = await json(`${dir}/plugin.json`)
+    expect(plugin).toMatchObject({ name: 'applyos', version: HOSTED_VERSION, license: 'MIT' })
+    const { interface: listing, review, publication, ...rest } = plugin.extensions['com.openai']
+    // References to registered apps and lifecycle hooks are refused.
+    expect(rest).toEqual({})
+    expect(listing.displayName.length).toBeLessThanOrEqual(30)
+    expect(listing.shortDescription.length).toBeLessThanOrEqual(30)
+    expect(listing.longDescription.length).toBeLessThanOrEqual(4000)
+    expect(listing.defaultPrompt).toHaveLength(3)
+    for (const prompt of listing.defaultPrompt) expect(prompt.length).toBeLessThanOrEqual(128)
+    for (const url of ['websiteURL', 'supportURL', 'privacyPolicyURL', 'termsOfServiceURL']) expect(listing[url], url).toMatch(/^https:\/\//)
+    for (const image of [listing.logo, listing.composerIcon]) expect(files).toContain(image.replace('./', ''))
+
+    const { positive, negative } = review.test_cases
+    expect([positive.length, negative.length]).toEqual([5, 3])
+    const coverage = await text('mcp/COVERAGE.md')
+    for (const { tools_triggered, expected_behavior } of positive) {
+      expect(expected_behavior).toBeTruthy()
+      for (const name of tools_triggered.split(', ')) expect(coverage).toContain(`\`${name}\``)
+    }
+    expect(publication.release_notes).toBeTruthy()
+    // Reviewer access belongs in the dashboard and is refused in the package.
+    expect(JSON.stringify(plugin)).not.toMatch(/credential|password|reviewer_instructions/i)
+  })
+
+  it.each(['applyos', 'applyos-claude', 'applyos-openai'])('names only real tools in the skill of %s', async (plugin) => {
     const skill = await text(`plugins/${plugin}/skills/applyos/SKILL.md`)
     const coverage = await text('mcp/COVERAGE.md')
     const names = [...skill.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)].map((match) => match[1]!)

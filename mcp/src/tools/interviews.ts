@@ -111,7 +111,7 @@ export const interviewTools = [
     name: 'interview_session_get',
     toolset: 'interviews',
     title: 'Get an interview session',
-    description: 'Returns a session with its questions, guidance, answers, scores and conversation. The guidance contains the ideal answers, so do not show it to the user before they answer.',
+    description: 'Returns a session with its questions, guidance, answers, scores and conversation. The guidance contains the ideal answers, also for questions that are not answered yet.',
     effect: 'read',
     input: { sessionId: id('Interview session') },
     run: async ({ sessionId }, context) => {
@@ -146,12 +146,12 @@ export const interviewTools = [
     name: 'interview_company_prep',
     toolset: 'interviews',
     title: 'Generate a company interview',
-    description: 'Creates a session from a company template. Get companySlug from interview_templates_list. You may receive fewer questions than requested if the template is short.',
+    description: 'Creates a session from a company template. companySlug comes from interview_templates_list. A short template can give fewer questions than requested.',
     effect: 'write',
     usesAI: true,
     input: {
       applicationId: id('Application'), companySlug: z.string().regex(/^[a-z0-9-]{1,100}$/), questionCount,
-      customizeForJob: z.boolean().default(true).describe('Adapt the questions to the job description.'),
+      customizeForJob: z.boolean().default(true).describe('Adapts the questions to the job description.'),
     },
     run: (args, context) => generated(context, '/api/interview/company-prep', args),
   }),
@@ -169,7 +169,7 @@ export const interviewTools = [
     name: 'interview_create_session',
     toolset: 'interviews',
     title: 'Create an interview with your own questions',
-    description: 'Creates a session from questions you wrote, without using ApplyOS AI. Then ask them in chat and save each result with interview_save_evaluation.',
+    description: 'Creates a session from the given questions, without using ApplyOS AI. It suits an interview held in chat, where interview_save_evaluation stores each answer with its scores.',
     effect: 'write',
     input: {
       applicationId: id('Application'),
@@ -213,7 +213,7 @@ export const interviewTools = [
     name: 'interview_submit_answer',
     toolset: 'interviews',
     title: 'Submit an answer for AI scoring',
-    description: 'Scores the user\'s answer to one question with ApplyOS AI and saves the answer, scores and feedback. Submit the user\'s own words.',
+    description: 'Scores the user\'s own answer to one question with ApplyOS AI and saves the answer, scores and feedback.',
     effect: 'write',
     usesAI: true,
     input: {
@@ -232,7 +232,7 @@ export const interviewTools = [
     name: 'interview_save_evaluation',
     toolset: 'interviews',
     title: 'Save your own evaluation of an answer',
-    description: 'Saves the user\'s answer together with scores and feedback that you wrote, without using ApplyOS AI. Scores run from 0 to 10; be honest and refer to what the user actually said.',
+    description: 'Saves the user\'s answer together with the given scores and feedback, without using ApplyOS AI. Scores run from 0 to 10.',
     effect: 'write',
     input: {
       sessionId: id('Interview session'), questionId: id('Interview question'), answerText,
@@ -264,7 +264,7 @@ export const interviewTools = [
     name: 'interview_converse',
     toolset: 'interviews',
     title: 'Hold a conversational interview',
-    description: 'Runs a multi-step interview led by ApplyOS AI. Call "start", show the reply to the user, then call "respond" with each of their replies until completed is true. The first response is to the introduction, not to a question. "end" stops early and marks the session abandoned. Then use interview_report for scores.',
+    description: 'Runs a multi-step interview led by ApplyOS AI. "start" returns the introduction. Each "respond" sends one reply of the user and returns the next message, until completed is true. The first reply is to the introduction, not to a question. "end" stops early and marks the session abandoned. interview_report scores the conversation afterwards.',
     effect: 'write',
     usesAI: true,
     input: {
@@ -293,7 +293,7 @@ export const interviewTools = [
     name: 'interview_live_link',
     toolset: 'interviews',
     title: 'Get the link for a live voice interview',
-    description: 'Returns the ApplyOS page where the user can hold a session as a realtime, spoken interview (live voice). Works for a session with questions that is in progress and has no answers or conversation yet. Give the user the link and the steps; the user must open it and start the interview, because voice needs their browser and microphone. This tool does not open the link or start anything, and the link contains no credentials.',
+    description: 'Returns the link and the steps for holding a session as a realtime, spoken interview (live voice) on the ApplyOS website. Works for a session with questions that is in progress and has no answers or conversation yet. Only the user can open the page and start the interview, because voice needs their browser and microphone. This tool does not open the link or start anything, and the link contains no credentials.',
     effect: 'read',
     input: { sessionId: id('Interview session') },
     run: async ({ sessionId }, context) => {
@@ -344,7 +344,7 @@ export const interviewTools = [
     name: 'interview_save_turns',
     toolset: 'interviews',
     title: 'Save conversation turns',
-    description: 'Appends turns of an interview that you are holding in chat, so that the transcript is kept in ApplyOS. Send only turns that are not saved yet; calling it twice saves them twice.',
+    description: 'Appends turns of an interview held in chat, so that the transcript is kept in ApplyOS. Turns are not compared with the saved ones, so sending a turn again saves it twice.',
     effect: 'write',
     input: { sessionId: id('Interview session'), turns },
     run: async (args, context) => {
@@ -360,7 +360,7 @@ export const interviewTools = [
     name: 'interview_complete',
     toolset: 'interviews',
     title: 'Finish an interview',
-    description: 'Marks a session as completed, stores the full transcript and updates its statistics. Use it to finish an interview that you held yourself; interview_converse finishes by itself.',
+    description: 'Marks a session as completed, stores the full transcript and updates its statistics. It finishes interviews held in chat and live voice interviews that were closed early; interview_converse finishes by itself.',
     effect: 'write',
     input: { sessionId: id('Interview session'), unsavedTurns: turns.optional().describe('Turns not yet saved with interview_save_turns.') },
     run: async (args, context) => {
@@ -407,7 +407,7 @@ export const interviewTools = [
     name: 'interview_reset',
     toolset: 'interviews',
     title: 'Reset an interview',
-    description: 'Permanently deletes all answers and scores of a session so that it can be retaken. Conversation turns are kept, so a conversational interview continues where it stopped; create a new session for a fresh conversation. Confirm with the user first.',
+    description: 'Permanently deletes all answers and scores of a session so that it can be retaken. Conversation turns are kept, so a conversational interview continues where it stopped; a fresh conversation needs a new session. This cannot be undone.',
     effect: 'write',
     destructive: true,
     input: { sessionId: id('Interview session') },
@@ -420,13 +420,13 @@ export const interviewTools = [
     name: 'audio_transcribe',
     toolset: 'interviews',
     title: 'Transcribe audio',
-    description: 'Transcribes a recorded answer with the user\'s ApplyOS audio source. Up to 11 MB; the hosted app may refuse more than about 3 MB. Submit the text with interview_submit_answer or interview_converse.',
+    description: 'Transcribes a recorded answer with the user\'s ApplyOS audio source. Up to 11 MB; the hosted app may refuse more than about 3 MB. interview_submit_answer and interview_converse accept the text.',
     effect: 'draft',
     usesAI: true,
     input: {
       fileName: z.string().min(1).max(200).describe('Plain file name ending in webm, ogg, m4a, mp4, mp3, wav or flac.'),
       contentBase64: z.string().max(16_000_000).optional(),
-      localFile: z.boolean().optional().describe('Read fileName from the folder the user set in APPLYOS_FILES_DIR.'),
+      localFile: z.boolean().optional().describe('Reads fileName from the folder the user set in APPLYOS_FILES_DIR.'),
     },
     run: async (args, { api, files, signal }) => {
       const audio = await files.load(args, AUDIO_TYPES, MAX_AUDIO_BYTES)

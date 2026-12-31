@@ -131,12 +131,12 @@ export const profileTools = [
     name: 'profile_update',
     toolset: 'profile',
     title: 'Update application profile',
-    description: 'Merges the given fields into the profile; everything else stays unchanged. Never guess eligibility answers: ask the user. Demographic answers can only be edited on the website.',
+    description: 'Merges the given fields into the profile; everything else stays unchanged. Eligibility fields hold the user\'s own statements to employers. Demographic answers can only be edited on the website.',
     effect: 'write',
     destructive: true,
     input: {
       changes: profileChanges,
-      onlyFillBlank: z.boolean().default(false).describe('Keep every value that is already filled in. Use this when saving a profile_import result.'),
+      onlyFillBlank: z.boolean().default(false).describe('Keeps every value that is already filled in, so that imported details only fill blanks.'),
     },
     run: async (args, context) => {
       const user = await readProfile(context)
@@ -159,7 +159,7 @@ export const profileTools = [
     name: 'profile_import',
     toolset: 'profile',
     title: 'Read profile details from a resume',
-    description: 'Extracts profile fields from a saved document, resume text or a file. Nothing is saved: review the result, then pass it to profile_update.',
+    description: 'Extracts profile fields from a saved document, resume text or a file. Nothing is saved; profile_update saves profile fields.',
     effect: 'draft',
     usesAI: true,
     input: {

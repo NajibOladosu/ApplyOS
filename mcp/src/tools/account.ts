@@ -9,7 +9,7 @@ export const accountTools = [
     name: 'applyos_status',
     toolset: 'account',
     title: 'Check ApplyOS connection',
-    description: 'Shows which ApplyOS account is signed in, what this server is allowed to do, and which AI source ApplyOS will use. Start here when something fails.',
+    description: 'Shows which ApplyOS account is signed in, what this server is allowed to do, and which AI source ApplyOS will use. Helps to find out why another tool fails.',
     effect: 'read',
     input: {},
     run: async (_args, { api, config, files, signal }) => {
@@ -40,7 +40,7 @@ export const accountTools = [
     name: 'ai_source_select',
     toolset: 'account',
     title: 'Choose AI source',
-    description: 'Switches the AI that ApplyOS uses for text or audio everywhere, including the website and extension. Ask the user first: their own providers bill them directly. A provider must already be connected in ApplyOS Settings.',
+    description: 'Switches the AI that ApplyOS uses for text or audio everywhere, including the website and extension. A user\'s own provider bills that user directly. Only providers that are already connected in ApplyOS Settings can be chosen.',
     effect: 'write',
     destructive: true,
     input: {

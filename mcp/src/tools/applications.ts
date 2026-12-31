@@ -16,7 +16,7 @@ const webUrl = z.url({ protocol: /^https?$/ }).max(2048)
 const deadline = z.iso.datetime({ offset: true }).or(z.iso.date()).describe('ISO date or date-time.')
 const jobDescription = z.string().max(50_000)
 const instructions = z.string().max(2000).describe('Extra guidance such as tone, length or what to emphasise.')
-const allowDuplicate = z.boolean().default(false).describe('Create it even if an application with the same URL exists.')
+const allowDuplicate = z.boolean().default(false).describe('Creates it even if an application with the same URL exists.')
 const keywords = z.array(z.string().trim().min(1).max(200)).max(60)
 const points = z.array(z.string().trim().min(1).max(1000)).max(20)
 
@@ -52,7 +52,7 @@ export const applicationTools = [
     name: 'application_context',
     toolset: 'applications',
     title: 'Get application context',
-    description: 'Returns one application with its job description, cover letters, questions, linked documents, Job Fit results and interview sessions. Use it to do the work yourself instead of calling an AI tool.',
+    description: 'Returns one application with its job description, cover letters, questions, linked documents, Job Fit results and interview sessions. This is the background for writing or assessing an application without ApplyOS AI.',
     effect: 'read',
     input: { applicationId: id('Application') },
     run: async ({ applicationId }, context) => {
@@ -113,7 +113,7 @@ export const applicationTools = [
     name: 'applications_update',
     toolset: 'applications',
     title: 'Update application',
-    description: 'Changes only the fields you pass; null clears an optional field. Use manualCoverLetter to save a letter you or the user wrote. A status change here does not send the email the website may send.',
+    description: 'Changes only the given fields; null clears an optional field. manualCoverLetter holds a letter that ApplyOS AI did not write. A status change here does not send the email the website may send.',
     effect: 'write',
     destructive: true,
     input: {
@@ -159,7 +159,7 @@ export const applicationTools = [
     name: 'job_parse',
     toolset: 'applications',
     title: 'Read a job posting',
-    description: 'Extracts the title, company and job description from a posting URL or pasted text. ApplyOS fetches the URL. Pages that need a login or JavaScript usually fail, so paste the text instead.',
+    description: 'Extracts the title, company and job description from a posting URL or pasted text. ApplyOS fetches the URL. Pages that need a login or JavaScript usually cannot be read by URL; pasted text avoids that.',
     effect: 'draft',
     usesAI: true,
     input: { url: webUrl.optional(), text: z.string().trim().min(20).max(50_000).optional() },
@@ -184,7 +184,7 @@ export const applicationTools = [
     name: 'apply_kit_run',
     toolset: 'applications',
     title: 'Run Apply Kit',
-    description: 'Reads a job posting, creates the application, links a resume, then runs Job Fit and writes a cover letter. If a later step fails, the application is kept and the failure is listed in "errors"; retry only that step with job_fit_analyze or cover_letter_generate.',
+    description: 'Reads a job posting, creates the application, links a resume, then runs Job Fit and writes a cover letter. If a later step fails, the application is kept and the failure is listed in "errors". job_fit_analyze and cover_letter_generate run those steps again for the existing application, while a repeated apply_kit_run starts over.',
     effect: 'write',
     usesAI: true,
     input: {
@@ -256,7 +256,7 @@ export const applicationTools = [
     name: 'job_fit_save',
     toolset: 'applications',
     title: 'Save your own Job Fit result',
-    description: 'Saves a Job Fit assessment that you made, without using ApplyOS AI. It replaces any earlier result for that resume version. Base every point on the actual resume and job description.',
+    description: 'Saves the given Job Fit assessment, without using ApplyOS AI. It replaces any earlier result for that resume version. ApplyOS does not check the assessment against the resume or the job description.',
     effect: 'write',
     destructive: true,
     input: {
@@ -289,7 +289,7 @@ export const applicationTools = [
     name: 'job_fit_quick_check',
     toolset: 'applications',
     title: 'Quick compatibility check',
-    description: 'Gives a fast score and tips for a job without saving anything. ApplyOS compares the first 4,000 characters of each side; use job_fit_analyze for a full result.',
+    description: 'Gives a fast score and tips for a job without saving anything. ApplyOS compares the first 4,000 characters of each side; job_fit_analyze gives the full result.',
     effect: 'draft',
     usesAI: true,
     input: {
