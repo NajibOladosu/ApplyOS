@@ -17,6 +17,7 @@ describe('proxy', () => {
   it.each([
     '/api/mcp', '/api/oauth/register', '/api/oauth/token', '/api/oauth/revoke', '/.well-known/oauth-authorization-server',
     '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/api/mcp',
+    '/.well-known/openai-apps-challenge',
   ])('leaves %s to its own handler, without looking at the browser session', async (path) => {
     for (const method of ['GET', 'POST', 'OPTIONS']) {
       const response = await send(path, { method, headers: { origin: 'https://claude.ai', cookie: 'sb-x-auth-token=y' } })
