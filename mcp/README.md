@@ -13,20 +13,14 @@ It works in two ways:
 
 - Node.js 20 or newer
 - An ApplyOS account with a verified email address
-- An ApplyOS deployment that includes `/api/mcp/config` and bearer-token support. Both are part of the same change as this package, so **deploy that change first**. Its database needs migrations 034 to 036.
+
+By default the server connects to `https://www.applyos.io`, so there is nothing to deploy. If you run your own copy of ApplyOS, see [Self-hosted ApplyOS](#self-hosted-applyos).
 
 ## Install
 
-The package is not published to npm. Build it from this repository:
-
 ```sh
-cd mcp
-npm ci
-npm pack
-npm install --global ./applyos-mcp-0.1.0.tgz
+npm install --global applyos-mcp
 ```
-
-You can also give someone the `.tgz` file; they need only the last command.
 
 Then sign in and check the connection:
 
@@ -122,6 +116,26 @@ Set these in the `env` section of your client.
 
 `login` and `status` read the same variables. For another deployment, use for example `APPLYOS_URL=http://localhost:3000 applyos-mcp login`.
 
+## Self-hosted ApplyOS
+
+Skip this section if you use `https://www.applyos.io`. The person who runs the deployment must:
+
+1. Deploy a version of ApplyOS that includes `/api/mcp/config` and bearer-token support.
+2. Apply the database migrations in `supabase/migrations/`, in order. This package needs at least 034 to 036.
+3. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in the app's environment.
+4. For Google sign-in, add the redirect URL described in [Google sign-in](#google-sign-in).
+
+To check the deployment, open `<your ApplyOS address>/api/mcp/config`. It returns `version`, `supabaseUrl` and `supabaseAnonKey`.
+
+Then install the package as above and sign in to that address:
+
+```sh
+APPLYOS_URL=https://applyos.example.com applyos-mcp login
+APPLYOS_URL=https://applyos.example.com applyos-mcp status
+```
+
+Set the same `APPLYOS_URL` in the `env` section of your client. Addresses must use `https://`, except on `localhost`.
+
 ## Security
 
 - **You are an ordinary user.** The server uses your own session and the public key that every browser receives. Row level security, rate limits and AI settings apply as they do on the website. There are no admin keys.
@@ -186,6 +200,16 @@ npm test             # unit and protocol tests against a fake ApplyOS
 npm run test:pack    # packs, installs the tarball elsewhere and talks to it over stdio
 ```
 
+To install your local build instead of the npm version, run this in `mcp/`:
+
+```sh
+npm ci
+npm pack
+npm install --global ./applyos-mcp-<version>.tgz
+```
+
+`npm pack` compiles the code first. To return to the npm version, run `npm install --global applyos-mcp` again.
+
 The tests never contact ApplyOS or Supabase. To add a tool, define it in `src/tools/`, declare its effect honestly, and add it to `COVERAGE.md`.
 
 ## Release
@@ -196,4 +220,5 @@ The tests never contact ApplyOS or Supabase. To add a tool, define it in `src/to
 4. Run `npm run check`.
 5. Run `npm pack` and inspect the file list with `tar -tzf applyos-mcp-<version>.tgz`.
 6. Install that tarball, sign in with a test account and try one read tool and one write tool.
-7. Share the tarball, or publish it with `npm publish ./applyos-mcp-<version>.tgz`. Check first that the package name is available to you.
+7. Publish that same tarball with `npm publish ./applyos-mcp-<version>.tgz`.
+8. Check the result with `npm view applyos-mcp version` and a fresh `npm install --global applyos-mcp`.

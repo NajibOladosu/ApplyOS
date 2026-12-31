@@ -118,7 +118,17 @@ npm run package             # Deterministic Chrome Web Store zip
 
 See [extension/README.md](extension/README.md) for the extension's architecture, permissions documentation, and loading instructions.
 
-The MCP server is also a separate package:
+The MCP server is also a separate package. To use it, install it from npm (Node.js 20 or newer) and sign in:
+
+```bash
+npm install --global applyos-mcp
+applyos-mcp login
+applyos-mcp status
+```
+
+It connects to `https://www.applyos.io` by default. For your own deployment, see [Self-hosted ApplyOS](mcp/README.md#self-hosted-applyos).
+
+To work on it, build it locally:
 
 ```bash
 cd mcp
