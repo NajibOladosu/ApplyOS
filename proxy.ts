@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { safeReturnTo } from '@/lib/security/return-to'
 
 /**
  * Build a per-request CSP using a cryptographic nonce.
@@ -40,6 +41,16 @@ function generateNonce(): string {
   return btoa(binary)
 }
 
+/**
+ * OAuth and MCP endpoints authenticate with their own codes and tokens, never
+ * with cookies. They answer any origin themselves, and skipping the session
+ * lookup means that a browser session can neither help nor be changed by them.
+ */
+const COOKIELESS_PATHS = new Set([
+  '/api/mcp', '/api/oauth/register', '/api/oauth/token', '/api/oauth/revoke',
+  '/.well-known/oauth-authorization-server', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/api/mcp',
+])
+
 export async function proxy(request: NextRequest) {
   const hostname = request.headers.get('host') || ''
   const pathname = request.nextUrl.pathname
@@ -48,6 +59,7 @@ export async function proxy(request: NextRequest) {
   const nonce = generateNonce()
   const isProd = process.env.NODE_ENV === 'production'
   const csp = buildCsp(nonce, isProd)
+  const isCookieless = COOKIELESS_PATHS.has(pathname)
 
   const requestHeaders = new Headers(request.headers)
   requestHeaders.set('x-nonce', nonce)
@@ -69,7 +81,7 @@ export async function proxy(request: NextRequest) {
   const reqOrigin = request.headers.get('origin') || ''
   const allowOrigin = allowedOrigins.has(reqOrigin) ? reqOrigin : ''
 
-  if (pathname.startsWith('/api/')) {
+  if (pathname.startsWith('/api/') && !isCookieless) {
     if (request.method === 'OPTIONS') {
       const corsHeaders: Record<string, string> = {
         'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
@@ -123,6 +135,8 @@ export async function proxy(request: NextRequest) {
     const newPath = pathname.replace(/^\/blog/, '') || '/'
     return NextResponse.redirect(new URL(newPath, 'https://blog.applyos.io'), 301)
   }
+
+  if (isCookieless) return NextResponse.next()
 
   // ============================================================
   // MAIN APP ROUTING (existing logic)
@@ -222,7 +236,7 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.pathname.startsWith('/auth/forgot-password')
 
   if (isAuthPage && user) {
-    return NextResponse.redirect(new URL('/dashboard', request.url))
+    return NextResponse.redirect(new URL(safeReturnTo(request.nextUrl.searchParams.get('returnTo')) ?? '/dashboard', request.url))
   }
 
   // Redirect to dashboard if authenticated user accesses home page
@@ -233,7 +247,7 @@ export async function proxy(request: NextRequest) {
   // Apply comprehensive security headers to all responses
   response.headers.set('X-Frame-Options', 'DENY') // Prevent clickjacking
   response.headers.set('X-Content-Type-Options', 'nosniff') // Prevent MIME type sniffing
-  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin') // Control referrer information
+  response.headers.set('Referrer-Policy', pathname.startsWith('/oauth/') ? 'no-referrer' : 'strict-origin-when-cross-origin') // Control referrer information
   response.headers.set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()') // Restrict browser features (allow microphone for voice interviews)
 
   // Add CORS headers for API routes (allowlisted origins only — no wildcard)

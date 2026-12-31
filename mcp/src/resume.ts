@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { ApplyOSError } from './errors.js'
+import { ApplyOSError } from './errors.ts'
 
 /** The editor's document format (TipTap JSON). */
 export interface ResumeNode {
@@ -134,11 +134,17 @@ export interface ResumeDraft {
   templateId: (typeof TEMPLATE_IDS)[number]
 }
 
+/** Where unsaved results wait for review. Implementations must return a draft only to the user who made it. */
+export interface DraftStore {
+  add(userId: string, draft: ResumeDraft): string | Promise<string>
+  get(userId: string, id: string): ResumeDraft | Promise<ResumeDraft>
+}
+
 /**
  * Unsaved results, kept in memory so that reviewing, exporting and saving a
  * tailored resume does not require the model to copy the whole document back.
  */
-export class ResumeDrafts {
+export class ResumeDrafts implements DraftStore {
   private readonly drafts = new Map<string, ResumeDraft & { userId: string }>()
 
   add(userId: string, draft: ResumeDraft): string {

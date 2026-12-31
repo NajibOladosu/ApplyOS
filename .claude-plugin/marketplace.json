@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "applyos",
-  "description": "The ApplyOS plugin for Claude Code.",
+  "description": "The ApplyOS plugin for Claude.",
   "owner": {
     "name": "ApplyOS",
     "url": "https://www.applyos.io"
@@ -9,8 +9,8 @@
   "plugins": [
     {
       "name": "applyos",
-      "source": "./plugins/applyos",
-      "description": "Work on your ApplyOS job applications with your own agent: job fit, resumes, cover letters, questions and interview practice."
+      "source": "./plugins/applyos-claude",
+      "description": "Work on your ApplyOS job applications with Claude: job fit, resumes, cover letters, questions and interview practice."
     }
   ]
 }

@@ -1,7 +1,8 @@
 name: Publish to MCP Registry
 
 # Publishes mcp/server.json to the official MCP Registry. The npm package version
-# it names must already be on npm: this workflow never publishes to npm.
+# it names must already be on npm: this workflow never publishes to npm. The hosted
+# server it names must be live, because the registry does not check that itself.
 on:
   push:
     branches: [main]
@@ -20,7 +21,7 @@ jobs:
   publish:
     if: github.repository == 'NajibOladosu/ApplyOS' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
       id-token: write # GitHub OIDC login to the MCP Registry
@@ -47,6 +48,21 @@ jobs:
         run: mcp-publisher validate mcp/server.json --offline
       - name: Wait for the npm version
         run: mcp-publisher wait-for-npm --timeout 5m mcp/server.json
+      - name: Wait for the hosted server
+        # The same push also starts the production deployment.
+        run: |
+          set -euo pipefail
+          url="$(jq --exit-status --raw-output '.remotes[0].url' mcp/server.json)"
+          metadata="${url/\/api\/mcp//.well-known/oauth-protected-resource/api/mcp}"
+          for attempt in $(seq 1 30); do
+            resource="$(curl --silent --max-time 15 "$metadata" | jq --raw-output '.resource // empty' 2>/dev/null || true)"
+            status="$(curl --silent --max-time 15 --output /dev/null --write-out '%{http_code}' --request POST "$url" || true)"
+            if [[ "$resource" == "$url" && "$status" == "401" ]]; then exit 0; fi
+            echo "Attempt $attempt: resource='$resource', status=$status"
+            sleep 20
+          done
+          echo "::error::$url does not answer as an MCP server yet. Deploy it, then run this workflow again."
+          exit 1
       - name: Log in with GitHub OIDC
         run: mcp-publisher login github-oidc
       - name: Publish to the MCP Registry

@@ -1,11 +1,11 @@
 import { z } from 'zod'
-import { AI_TIMEOUT_MS } from '../api.js'
-import { ApplyOSError } from '../errors.js'
-import { defineTool, id, inList, quoted, type ToolContext } from '../tool.js'
+import { AI_TIMEOUT_MS } from '../api.ts'
+import { ApplyOSError } from '../errors.ts'
+import { defineTool, id, inList, quoted, type ToolContext } from '../tool.ts'
 import {
   APPLICATION_COLUMNS, definedOnly, DOCUMENT_COLUMNS, linkDocuments, refuseDuplicateUrl, requireApplication,
   requireDocuments, requireOne, safeMessage,
-} from './shared.js'
+} from './shared.ts'
 
 const status = z.enum(['draft', 'submitted', 'in_review', 'interview', 'offer', 'rejected'])
 const priority = z.enum(['low', 'medium', 'high'])

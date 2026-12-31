@@ -132,19 +132,32 @@ export default function PrivacyPolicy() {
                   <div className="mt-4 space-y-4 text-muted-foreground">
                     <h3 className="text-lg font-semibold text-foreground mb-2">Using ApplyOS With Your Own AI Agent</h3>
                     <p className="leading-relaxed">
-                      You can connect an AI agent, such as Claude Code or Codex, to your account with the optional ApplyOS MCP
-                      server (the applyos-mcp package) or the ApplyOS plugin that includes it. The server runs on your computer
-                      and uses your own ApplyOS sign-in. When you use it:
+                      You can connect an AI agent, such as Claude, ChatGPT or Codex, to your account with the optional ApplyOS MCP
+                      server. There are two ways to do this: the hosted server at www.applyos.io/api/mcp, which ApplyOS runs, and the
+                      local server (the applyos-mcp package or the plugin that includes it), which runs on your computer. With either one:
                     </p>
                     <ul className="space-y-2 list-disc list-inside ml-4">
-                      <li>If you sign in with a password, the server sends your email address and password to Supabase Auth, which handles ApplyOS sign-in. You can also sign in with Google</li>
-                      <li>ApplyOS and Supabase receive a session token and the information in each tool request, such as job posts, application details, notes, cover letters, answers, resume text, profile fields, and interview answers</li>
-                      <li>The agent can upload files and recordings by passing their content directly, even if you have not given the server access to a folder. The server reads files from your disk only if you choose a folder for it, and only from that folder</li>
+                      <li>ApplyOS and Supabase receive the information in each tool request, such as job posts, application details, notes, cover letters, answers, resume text, profile fields, and interview answers. The agent can upload files and recordings by passing their content directly</li>
                       <li>Whatever the agent reads from ApplyOS, such as your resume, contact details, salary expectations, and job applications, is passed to the agent. Depending on the agent and model you use, it may send this data to an AI provider, for example Anthropic or OpenAI. That provider&apos;s terms and privacy policy apply. This provider is separate from the one you select in ApplyOS Settings</li>
                       <li>If the agent starts an ApplyOS AI feature, ApplyOS also sends the content that feature needs to the provider selected in Settings</li>
                       <li>The profile tools leave out the demographic answers in your profile, and no tool returns your saved API keys</li>
+                      <li>The ApplyOS MCP server does not collect analytics about what your agent does</li>
+                    </ul>
+                    <p className="leading-relaxed">When you connect an app to the hosted server:</p>
+                    <ul className="space-y-2 list-disc list-inside ml-4">
+                      <li>You sign in on the ApplyOS website and approve the app there. The app receives its own access keys, which work only for the ApplyOS tools at the level you approved. It does not receive your password or your ApplyOS session</li>
+                      <li>We store the name the app gave itself, its return address, the access level you approved, when you connected it and when it was last used. We store its access keys only in hashed form</li>
+                      <li>We store a separate ApplyOS session for the connection, encrypted, so that the tools can act for you with your own permissions</li>
+                      <li>Resume drafts that you have not saved are kept for up to 24 hours. After that they can no longer be opened, and we delete them during routine cleanup</li>
+                      <li>You can disconnect an app at any time in Settings. This ends its access at once and deletes the connection, its keys and its stored session. Connections also end after 30 days without use, and after 180 days in any case. Information the app already received stays with the app and its provider</li>
+                      <li>The hosted server cannot read files on your computer</li>
+                    </ul>
+                    <p className="leading-relaxed">When you use the local server:</p>
+                    <ul className="space-y-2 list-disc list-inside ml-4">
+                      <li>If you sign in with a password, the server sends your email address and password to Supabase Auth, which handles ApplyOS sign-in. You can also sign in with Google</li>
                       <li>Your session is saved unencrypted in a file on your computer that is restricted to your user account. The server does not save your password. Signing out deletes the session file</li>
-                      <li>The ApplyOS MCP server does not collect analytics. Downloading it sends a request to the npm registry</li>
+                      <li>The server reads files from your disk only if you choose a folder for it, and only from that folder</li>
+                      <li>Downloading it sends a request to the npm registry</li>
                     </ul>
                   </div>
                 </section>

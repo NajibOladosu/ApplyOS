@@ -3,10 +3,11 @@ import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { DOCUMENT_TYPES, FileAccess } from '../src/files.js'
+import { LocalFileAccess } from '../src/local-files.js'
 
 let root: string
 let shared: string
-let files: FileAccess
+let files: LocalFileAccess
 const MAX = 1024 * 1024
 const local = (fileName: string) => files.load({ fileName, localFile: true }, DOCUMENT_TYPES, MAX)
 
@@ -16,7 +17,7 @@ beforeEach(async () => {
   await mkdir(shared)
   await writeFile(path.join(shared, 'resume.txt'), 'Ada Lovelace')
   await writeFile(path.join(root, 'secret.txt'), 'do not read')
-  files = new FileAccess(shared, path.join(root, 'config'))
+  files = new LocalFileAccess(shared, path.join(root, 'config'))
 })
 afterEach(() => rm(root, { recursive: true, force: true }))
 
@@ -37,16 +38,16 @@ describe('local files', () => {
   })
 
   it('is off unless a folder is configured', async () => {
-    const off = new FileAccess(null, root)
+    const off = new LocalFileAccess(null, root)
     await expect(off.load({ fileName: 'resume.txt', localFile: true }, DOCUMENT_TYPES, MAX)).rejects.toThrow(/APPLYOS_FILES_DIR/)
     await expect(off.save('out', 'pdf', Buffer.from('x'))).rejects.toThrow(/APPLYOS_FILES_DIR/)
   })
 
   it('refuses folders that would expose too much', async () => {
     for (const dir of [homedir(), path.parse(root).root, path.join(root, 'missing')]) {
-      await expect(new FileAccess(dir, path.join(root, 'config')).validate()).rejects.toMatchObject({ code: 'CONFIG' })
+      await expect(new LocalFileAccess(dir, path.join(root, 'config')).validate()).rejects.toMatchObject({ code: 'CONFIG' })
     }
-    await expect(new FileAccess(shared, shared).validate()).rejects.toMatchObject({ code: 'CONFIG' })
+    await expect(new LocalFileAccess(shared, shared).validate()).rejects.toMatchObject({ code: 'CONFIG' })
     await expect(files.validate()).resolves.toBeUndefined()
   })
 

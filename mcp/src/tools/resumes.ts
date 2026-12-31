@@ -1,12 +1,12 @@
 import { z } from 'zod'
-import { AI_TIMEOUT_MS, type Row } from '../api.js'
-import { ApplyOSError } from '../errors.js'
+import { AI_TIMEOUT_MS, type Row } from '../api.ts'
+import { ApplyOSError } from '../errors.ts'
 import {
   blockSchema, BLOCK_TYPES, blocksToDoc, blocksToText, checkDoc, docToBlocks, templateSchema,
   type ResumeBlock, type ResumeNode,
-} from '../resume.js'
-import { defineTool, FileResult, id, type ToolContext } from '../tool.js'
-import { requireApplication, requireOne } from './shared.js'
+} from '../resume.ts'
+import { defineTool, FileResult, id, type ToolContext } from '../tool.ts'
+import { requireApplication, requireOne } from './shared.ts'
 
 const VERSION_COLUMNS = 'id,document_id,application_id,version_name,version_number,template_id,source_format,is_original,is_starred,created_at'
 const blocks = z.array(blockSchema).min(1).max(400).describe('The whole resume in order. Consecutive bullets form one list.')
@@ -38,7 +38,7 @@ async function resolve(args: Source, { api, drafts, signal }: ToolContext): Prom
   requireOne({ versionId: args.versionId, draftId: args.draftId, blocks: args.blocks, contentJson: args.contentJson })
   if (args.blocks) return { content: checkDoc(blocksToDoc(args.blocks)), version: null }
   if (args.contentJson) return { content: checkDoc(args.contentJson), version: null }
-  if (args.draftId) return { content: drafts.get((await api.user()).id, args.draftId).content, version: null }
+  if (args.draftId) return { content: (await drafts.get((await api.user()).id, args.draftId)).content, version: null }
 
   const version = await api.selectOne<Version>('resume_versions', {
     select: `${VERSION_COLUMNS},content_json,blocks`, id: `eq.${args.versionId}`,
@@ -142,7 +142,7 @@ export const resumeTools = [
       const content = blocksToDoc(result.blocks.map((block) => ({
         type: BLOCK_TYPES.find((type) => type === block.type) ?? 'paragraph', content: String(block.content ?? ''),
       })))
-      const draft = drafts.add((await api.user()).id, { documentId: args.documentId, applicationId: null, content, templateId: 'modern' })
+      const draft = await drafts.add((await api.user()).id, { documentId: args.documentId, applicationId: null, content, templateId: 'modern' })
       return { draftId: draft, ...present(content, args.format) }
     },
   }),
@@ -194,7 +194,7 @@ export const resumeTools = [
         },
         signal, timeoutMs: AI_TIMEOUT_MS,
       })
-      const draft = drafts.add((await api.user()).id, {
+      const draft = await drafts.add((await api.user()).id, {
         documentId: args.documentId, applicationId: args.applicationId, content: result.contentJson, templateId: 'ats',
       })
       return { draftId: draft, report: result.report, ...present(result.contentJson, args.format) }
@@ -217,7 +217,7 @@ export const resumeTools = [
       requireOne({ draftId: args.draftId, blocks: args.blocks, contentJson: args.contentJson })
       const { api, drafts } = context
       const { id: userId } = await api.user()
-      const draft = args.draftId ? drafts.get(userId, args.draftId) : null
+      const draft = args.draftId ? await drafts.get(userId, args.draftId) : null
       if (draft && draft.documentId !== args.documentId) throw new ApplyOSError('INVALID_INPUT', 'That draft belongs to a different document.')
       const { content } = await resolve(args, context)
       const applicationId = args.applicationId ?? draft?.applicationId ?? null
@@ -265,7 +265,7 @@ export const resumeTools = [
         throw new ApplyOSError('CONFIG', 'Saving is disabled. The user can set APPLYOS_FILES_DIR to a dedicated folder in the MCP client configuration.')
       }
       const { content, version } = await resolve(args, context)
-      const draftTemplate = args.draftId ? drafts.get((await api.user()).id, args.draftId).templateId : undefined
+      const draftTemplate = args.draftId ? (await drafts.get((await api.user()).id, args.draftId)).templateId : undefined
       const templateId = args.templateId ?? draftTemplate ?? templateSchema.catch('modern').parse(version?.template_id)
       const margins = args.marginsMm ?? (templateId === 'ats' ? { top: 12, right: 14, bottom: 12, left: 14 } : undefined)
       const response = await api.appResponse(`/api/editor/export-${args.fileType}`, {

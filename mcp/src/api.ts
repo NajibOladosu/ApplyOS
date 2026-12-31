@@ -1,5 +1,5 @@
-import { ApplyOSError, redact, signInRequired, type ErrorCode } from './errors.js'
-import type { Session, SessionManager } from './session.js'
+import { ApplyOSError, redact, signInRequired, type ErrorCode } from './errors.ts'
+import type { Session as SavedSession } from './session.ts'
 
 const DEFAULT_TIMEOUT_MS = 30_000
 /** AI routes may chain several model calls; the longest server budget is 120 seconds per tailoring pass. */
@@ -11,6 +11,15 @@ export interface RequestOptions {
   form?: () => FormData
   signal?: AbortSignal
   timeoutMs?: number
+}
+
+/** What a request needs. The refresh token stays with whoever provides the session. */
+export type Session = Pick<SavedSession, 'appUrl' | 'supabaseUrl' | 'supabaseAnonKey' | 'accessToken' | 'user'>
+
+export interface SessionSource {
+  current(): Promise<Session>
+  /** Replaces a session that ApplyOS rejected. */
+  refresh(stale: Session): Promise<Session>
 }
 
 export type Filters = Record<string, string>
@@ -25,7 +34,7 @@ export type Row = Record<string, unknown>
  * decides what is visible. Neither ever receives the refresh token.
  */
 export class ApiClient {
-  constructor(private readonly sessions: SessionManager) {}
+  constructor(private readonly sessions: SessionSource) {}
 
   async user(): Promise<Session['user'] & { appUrl: string }> {
     const session = await this.sessions.current()

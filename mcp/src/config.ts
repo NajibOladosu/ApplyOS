@@ -1,6 +1,6 @@
 import { homedir } from 'node:os'
 import path from 'node:path'
-import { ApplyOSError } from './errors.js'
+import { ApplyOSError } from './errors.ts'
 
 export const DEFAULT_APP_URL = 'https://www.applyos.io'
 

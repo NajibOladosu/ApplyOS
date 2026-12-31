@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { AI_TIMEOUT_MS, type Row } from '../api.js'
-import { ApplyOSError } from '../errors.js'
-import { DOCUMENT_TYPES } from '../files.js'
-import { defineTool, id, type ToolContext } from '../tool.js'
-import { requireOne } from './shared.js'
-import { documentFile } from './documents.js'
+import { AI_TIMEOUT_MS, type Row } from '../api.ts'
+import { ApplyOSError } from '../errors.ts'
+import { DOCUMENT_TYPES } from '../files.ts'
+import { defineTool, id, type ToolContext } from '../tool.ts'
+import { requireOne } from './shared.ts'
+import { documentFile } from './documents.ts'
 
 const short = z.string().max(500)
 const long = z.string().max(10_000)

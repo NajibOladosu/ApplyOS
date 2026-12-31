@@ -5,7 +5,7 @@ export default function robots(): MetadataRoute.Robots {
         rules: {
             userAgent: '*',
             allow: '/',
-            disallow: ['/api/', '/dashboard/', '/applications/', '/documents/', '/interview/', '/feedback/', '/profile/', '/settings/', '/upload/'],
+            disallow: ['/api/', '/oauth/', '/dashboard/', '/applications/', '/documents/', '/interview/', '/feedback/', '/profile/', '/settings/', '/upload/'],
         },
         sitemap: 'https://www.applyos.io/sitemap.xml',
     }

@@ -1,8 +1,8 @@
-# ApplyOS plugin
+# ApplyOS plugin for Codex
 
 Work on your job applications with your own coding agent. It reads your resume and the job from [ApplyOS](https://www.applyos.io), writes the draft, shows it to you, and saves it when you approve.
 
-The plugin contains the ApplyOS MCP server (`applyos-mcp`, version 0.1.1) and a skill that tells the agent to do the work itself instead of using ApplyOS's shared AI.
+The plugin contains the local ApplyOS MCP server (`applyos-mcp`, version 0.1.1), which runs on your computer, and a skill that tells the agent to do the work itself instead of using ApplyOS's shared AI. For Claude, use the [Claude plugin](https://github.com/NajibOladosu/ApplyOS/tree/main/plugins/applyos-claude).
 
 ## Requirements
 
@@ -11,21 +11,12 @@ The plugin contains the ApplyOS MCP server (`applyos-mcp`, version 0.1.1) and a 
 
 ## Install
 
-**Claude Code**
-
-```sh
-claude plugin marketplace add NajibOladosu/ApplyOS
-claude plugin install applyos@applyos
-```
-
-**Codex**
-
 ```sh
 codex plugin marketplace add NajibOladosu/ApplyOS
 codex plugin add applyos@applyos
 ```
 
-If you already added `applyos-mcp` to the same client by hand, remove that entry first, so the tools do not appear twice.
+If you already added ApplyOS to Codex by hand, remove that entry first, so the tools do not appear twice.
 
 ## Sign in
 

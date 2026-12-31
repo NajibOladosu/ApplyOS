@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { ApplyOSError } from '../errors.js'
-import { defineTool, type ToolContext } from '../tool.js'
+import { ApplyOSError } from '../errors.ts'
+import { defineTool, type ToolContext } from '../tool.ts'
 
 const provider = z.enum(['claude', 'openai', 'gemini'])
 

@@ -15,6 +15,7 @@ import {
   FieldLabelRow,
 } from "@/components/marketing/auth-primitives"
 import { Input } from "@/shared/ui/input"
+import { safeReturnTo } from "@/lib/security/return-to"
 
 function LoginContent() {
   const searchParams = useSearchParams()
@@ -38,9 +39,7 @@ function LoginContent() {
       setError("No account found. Please sign up first to create an account.")
     }
 
-    if (returnToParam) {
-      setReturnTo(returnToParam)
-    }
+    setReturnTo(safeReturnTo(returnToParam) ?? "")
   }, [searchParams])
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -78,7 +77,7 @@ function LoginContent() {
       return
     }
 
-    router.push("/dashboard")
+    router.push(returnTo || "/dashboard")
   }
 
   const handleResendVerification = async () => {

@@ -3,7 +3,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildHandoff, type HandoffTask } from '@/lib/agent-handoff'
 import { errorFromResponse, formatWait, HostedAILimitError, hostedLimitFrom } from '@/lib/ai-errors'
-import { AGENT_PROMPTS, MCP_CLIENTS, PLUGIN_LOGIN_COMMAND } from '@/lib/mcp-clients'
+import { AGENT_PROMPTS, HOSTED_CLIENTS, HOSTED_MCP_URL, MCP_CLIENTS, PLUGIN_LOGIN_COMMAND } from '@/lib/mcp-clients'
 
 const TASKS: HandoffTask[] = [
   { kind: 'job-fit', applicationId: 'APP', documentId: 'DOC', resumeVersionId: 'VER' },
@@ -85,6 +85,31 @@ describe('setup on /mcp', () => {
     expect(JSON.parse(atob(cursor.searchParams.get('config')!))).toEqual({ command: 'applyos-mcp' })
     const vscode = client('vscode').installLink!
     expect(JSON.parse(decodeURIComponent(vscode.slice(vscode.indexOf('?') + 1)))).toEqual({ name: 'applyos', command: 'applyos-mcp' })
+  })
+})
+
+describe('hosted setup on /mcp', () => {
+  const read = (file: string) => JSON.parse(readFileSync(path.join(root, file), 'utf8'))
+  const link = (id: string) => HOSTED_CLIENTS.find((client) => client.id === id)!.link!.href
+
+  it('gives the same address everywhere', () => {
+    expect(HOSTED_MCP_URL).toBe('https://www.applyos.io/api/mcp')
+    expect(read('mcp/server.json').remotes).toEqual([{ type: 'streamable-http', url: HOSTED_MCP_URL }])
+    expect(read('plugins/applyos-claude/.mcp.json').mcpServers.applyos).toEqual({ type: 'http', url: HOSTED_MCP_URL })
+    for (const { command } of HOSTED_CLIENTS) if (command) expect(command).toContain(HOSTED_MCP_URL)
+  })
+
+  it('builds install links that carry the address', () => {
+    expect(JSON.parse(atob(new URL(link('cursor')).searchParams.get('config')!))).toEqual({ url: HOSTED_MCP_URL })
+    const vscode = link('vscode')
+    expect(JSON.parse(decodeURIComponent(vscode.slice(vscode.indexOf('?') + 1)))).toEqual({ name: 'applyos', type: 'http', url: HOSTED_MCP_URL })
+  })
+
+  it('names the marketplace and plugin that exist', () => {
+    const marketplace = read('.claude-plugin/marketplace.json')
+    const [plugin] = marketplace.plugins
+    expect(HOSTED_CLIENTS.find((client) => client.id === 'claude-code')!.plugin).toContain(`claude plugin install ${plugin.name}@${marketplace.name}`)
+    expect(read(`${plugin.source}/.claude-plugin/plugin.json`).name).toBe(plugin.name)
   })
 })
 

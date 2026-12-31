@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { chmod, mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import type { SupabaseSettings } from './config.js'
-import { ApplyOSError, signInRequired } from './errors.js'
+import type { SupabaseSettings } from './config.ts'
+import { ApplyOSError, signInRequired } from './errors.ts'
 
 export interface Session extends SupabaseSettings {
   version: 1
@@ -132,14 +132,14 @@ export class SessionManager {
   }
 
   /** Replaces `stale`, unless another process already did. Concurrent callers share one refresh. */
-  refresh(stale: Session): Promise<Session> {
+  refresh(stale: Pick<Session, 'accessToken'>): Promise<Session> {
     this.refreshing ??= this.refreshOnce(stale).finally(() => {
       this.refreshing = null
     })
     return this.refreshing
   }
 
-  private refreshOnce(stale: Session): Promise<Session> {
+  private refreshOnce(stale: Pick<Session, 'accessToken'>): Promise<Session> {
     return this.store.withLock(async () => {
       const latest = await this.store.read()
       if (!latest) throw signInRequired()
