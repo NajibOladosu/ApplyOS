@@ -57,6 +57,12 @@ describe('tool discovery', () => {
 
   it('offers guided prompts', async () => {
     expect((await client.listPrompts()).prompts.map((prompt) => prompt.name)).toEqual(['apply_to_job', 'tailor_resume', 'answer_questions', 'mock_interview'])
+    for (const [name, args] of Object.entries<Record<string, string>>({ apply_to_job: { job: 'https://example.com/job' }, tailor_resume: { applicationId: ID }, answer_questions: { applicationId: ID } })) {
+      const { messages } = await client.getPrompt({ name, arguments: args })
+      const text = (messages[0]!.content as { text: string }).text
+      expect(text).toContain('Do the reading and writing yourself')
+      expect(text).not.toMatch(/job_parse|job_fit_analyze|resume_tailor|cover_letter_generate|questions_generate/)
+    }
     const prompt = await client.getPrompt({ name: 'mock_interview', arguments: { applicationId: ID } })
     expect(JSON.stringify(prompt.messages)).toContain(ID)
   })
@@ -87,6 +93,8 @@ describe('errors', () => {
 
   it.each([
     [429, { error: 'Too many requests.', retryAfter: 42 }, { error: 'RATE_LIMITED', retryAfterSeconds: 42 }],
+    [429, { error: 'Shared AI is at its limit.', code: 'HOSTED_AI_LIMIT', retryAfter: 720 }, { error: 'HOSTED_AI_LIMIT', retryAfterSeconds: 720, message: expect.stringMatching(/12 minutes\. Do not retry AI tools\. Do this work yourself/) }],
+    [429, { error: 'Too many requests.', code: 'APP_RATE_LIMIT', retryAfter: 9 }, { error: 'RATE_LIMITED', retryAfterSeconds: 9 }],
     [503, { error: 'Your selected claude connection is missing.' }, { error: 'AI_UNAVAILABLE', message: 'Your selected claude connection is missing.' }],
     [400, { error: 'Too short.' }, { error: 'INVALID_INPUT', message: 'Too short.' }],
     [500, { error: 'Unexpected error.' }, { error: 'SERVER_ERROR' }],

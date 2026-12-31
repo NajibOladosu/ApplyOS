@@ -1,0 +1,46 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "applyos",
+  "version": "0.1.1",
+  "description": "Work on your ApplyOS job applications with your own agent: job fit, resumes, cover letters, questions and interview practice.",
+  "author": {
+    "name": "ApplyOS",
+    "url": "https://www.applyos.io"
+  },
+  "homepage": "https://www.applyos.io/mcp",
+  "repository": "https://github.com/NajibOladosu/ApplyOS",
+  "license": "MIT",
+  "keywords": [
+    "applyos",
+    "job-search",
+    "resume",
+    "cover-letter",
+    "interview"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "ApplyOS",
+        "shortDescription": "Job applications, resumes and interview practice",
+        "longDescription": "Your agent reads your resume and the job from ApplyOS, does the writing, shows you the draft and saves it when you approve. It can also hold mock interviews and keep your application profile up to date. It never submits an application to an employer.",
+        "developerName": "ApplyOS",
+        "category": "Productivity",
+        "capabilities": [
+          "Read",
+          "Write"
+        ],
+        "websiteURL": "https://www.applyos.io/mcp",
+        "privacyPolicyURL": "https://www.applyos.io/privacy",
+        "termsOfServiceURL": "https://www.applyos.io/terms",
+        "defaultPrompt": [
+          "Prepare my application for a job I found.",
+          "Write the cover letter for my latest application.",
+          "Hold a mock interview for one of my applications."
+        ],
+        "brandColor": "#18BB70",
+        "composerIcon": "./assets/applyos-mcp.png",
+        "logo": "./assets/applyos-mcp.png"
+      }
+    }
+  }
+}

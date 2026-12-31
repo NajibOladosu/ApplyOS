@@ -152,7 +152,7 @@ const STATUS_CODES: Record<number, ErrorCode> = {
 
 /** ApplyOS routes return either `{ error }` or a short plain-text reason. */
 async function appError(response: Response): Promise<ApplyOSError> {
-  const code = STATUS_CODES[response.status] ?? 'SERVER_ERROR'
+  let code = STATUS_CODES[response.status] ?? 'SERVER_ERROR'
   if (response.status >= 300 && response.status < 400) {
     return new ApplyOSError('CONFIG', 'ApplyOS redirected an API request. Set APPLYOS_URL to the canonical address of the deployment.')
   }
@@ -161,7 +161,8 @@ async function appError(response: Response): Promise<ApplyOSError> {
   let message = ''
   let retryAfter = Number(response.headers.get('retry-after')) || undefined
   try {
-    const body = JSON.parse(text) as { error?: unknown; retryAfter?: unknown }
+    const body = JSON.parse(text) as { error?: unknown; code?: unknown; retryAfter?: unknown }
+    if (body.code === 'HOSTED_AI_LIMIT') code = 'HOSTED_AI_LIMIT'
     if (typeof body.error === 'string') message = body.error
     if (typeof body.retryAfter === 'number') retryAfter = body.retryAfter
   } catch {
@@ -170,6 +171,11 @@ async function appError(response: Response): Promise<ApplyOSError> {
   }
   if (!message && response.status === 413) message = 'The file is too large for this ApplyOS deployment.'
   if (!message && response.status === 504) message = 'ApplyOS ran out of time. Check whether the result was saved before retrying.'
+  if (code === 'HOSTED_AI_LIMIT') {
+    // The agent reading this is itself the way around the limit.
+    const wait = retryAfter ? ` for about ${Math.ceil(retryAfter / 60)} minutes` : ' for now'
+    return new ApplyOSError(code, `The shared ApplyOS AI allowance is used up${wait}. Do not retry AI tools. Do this work yourself from the user's documents, show the user the result, and save it with a tool that does not use AI quota.`, retryAfter)
+  }
   message = redact(message).slice(0, 400) || `ApplyOS returned HTTP ${response.status}.`
   if (code === 'RATE_LIMITED' && retryAfter) message += ` Retry in ${retryAfter} seconds.`
   return new ApplyOSError(code, message, code === 'RATE_LIMITED' ? retryAfter : undefined)

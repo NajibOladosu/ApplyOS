@@ -13,6 +13,10 @@ const CLIENTS: Record<string, () => { where: string; text: string }> = {
   'claude-desktop': () => ({ where: 'Settings > Developer > Edit Config (claude_desktop_config.json)', text: mcpServers() }),
   cursor: () => ({ where: '~/.cursor/mcp.json', text: mcpServers() }),
   windsurf: () => ({ where: '~/.codeium/windsurf/mcp_config.json', text: mcpServers() }),
+  antigravity: () => ({
+    where: '~/.gemini/config/mcp_config.json, or MCP Servers > Copy Config File Path in the IDE',
+    text: mcpServers(),
+  }),
   gemini: () => ({ where: '~/.gemini/settings.json', text: mcpServers() }),
   vscode: () => ({ where: '.vscode/mcp.json, or "MCP: Open User Configuration"', text: json({ servers: { applyos: { type: 'stdio', command, args } } }) }),
   codex: () => ({
@@ -21,6 +25,7 @@ const CLIENTS: Record<string, () => { where: string; text: string }> = {
     text: `[mcp_servers.applyos]\ncommand = ${JSON.stringify(command)}\nargs = ${JSON.stringify(args)}\nstartup_timeout_sec = 20\ntool_timeout_sec = 300`,
   }),
   zed: () => ({ where: 'Zed settings.json', text: json({ context_servers: { applyos: { command, args, env: {} } } }) }),
+  cline: () => ({ where: 'Run in your terminal', text: `cline mcp install --yes applyos -- ${[command, ...args].map(shell).join(' ')}` }),
   opencode: () => ({ where: 'opencode.json', text: json({ mcp: { applyos: { type: 'local', command: [command, ...args], enabled: true } } }) }),
 }
 
