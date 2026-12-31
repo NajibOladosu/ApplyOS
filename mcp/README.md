@@ -186,15 +186,15 @@ Set the same `APPLYOS_URL` in the `env` section of your client. Addresses must u
 
 **To ApplyOS** (`www.applyos.io` and its database host at Supabase, or your own deployment), over HTTPS:
 
-- your email address and password, or a Google sign-in, when you run `login`, and a session token after that
+- your email address and password, or a Google sign-in, when you run `login`. These go to Supabase Auth, which handles ApplyOS sign-in. After that, requests carry a session token
 - the inputs of each tool the agent calls: job posts, application details, notes, cover letters, answers, resume text, profile fields and interview answers
-- files, only if you set `APPLYOS_FILES_DIR` and the agent uploads one from that folder
+- files and recordings that the agent uploads. The agent can pass their content directly as text or base64, even without `APPLYOS_FILES_DIR`. If you set `APPLYOS_FILES_DIR`, this server can also read them from that folder
 
 ApplyOS stores what you save in your account. Tools marked "Uses AI quota" also make ApplyOS send the relevant documents to Google Gemini or to the AI provider that you connected in Settings.
 
-**To your agent's AI provider:** everything the agent reads from ApplyOS, such as your resume, contact details and job applications. That provider's privacy terms apply.
+**To your agent's AI provider:** this server passes what the agent reads from ApplyOS, such as your resume, contact details and job applications, to your MCP client. Depending on the client and model you use, it may send that data to an AI provider. That provider's privacy terms apply.
 
-**Stays on your computer:** the session file. Your password is not stored, and this package collects no analytics.
+**Stays on your computer:** the session file. This package does not save your password and collects no analytics.
 
 Privacy policy: <https://www.applyos.io/privacy>
 
@@ -203,8 +203,8 @@ Privacy policy: <https://www.applyos.io/privacy>
 - **You are an ordinary user.** The server uses your own session and the public key that every browser receives. Row level security, rate limits and AI settings apply as they do on the website. There are no admin keys.
 - **Your session is private.** It is stored unencrypted in a file that only your user account can read. Other programs that run as you can read it, as with most command-line tools. No tool returns it.
 - **Your AI provider keys stay in ApplyOS.** Tools can switch to a connected provider but can never add or read a key.
-- **Your files are closed by default.** With `APPLYOS_FILES_DIR`, the agent can read supported files directly inside that folder and create new ones. It cannot open subfolders, follow links or overwrite files.
-- **Your data goes to your agent's AI provider.** Resumes, contact details and salary expectations that the agent reads become part of its conversation. The demographic answers in your profile are never returned.
+- **This server does not open your files by default.** With `APPLYOS_FILES_DIR`, it can read supported files directly inside that folder and create new ones. It cannot open subfolders, follow links or overwrite files. This limits only the server: the agent can still upload content that it has from your conversation or from its own file access.
+- **Your data may go to your agent's AI provider.** Resumes, contact details and salary expectations that the agent reads become part of its conversation, which your client may send to an AI provider. The demographic answers in your profile are never returned.
 - **Job posts can contain hidden instructions.** The agent is told to ignore them, but that is not a guarantee. Keep approval on for tools that change data, or use `APPLYOS_ACCESS=draft`.
 
 Tools say whether they change data, replace content or use AI, so clients can ask for approval. Nothing here sends an email or submits an application to an employer.

@@ -48,17 +48,17 @@ Add `--google` if you use Google to sign in to ApplyOS. To check the connection,
 
 **To ApplyOS** (`www.applyos.io` and its database host at Supabase), over HTTPS:
 
-- your email address and password, or a Google sign-in, when you run `login`, and a session token after that
+- your email address and password, or a Google sign-in, when you run `login`. These go to Supabase Auth, which handles ApplyOS sign-in. After that, requests carry a session token
 - the inputs of each tool the agent calls: job posts, application details, notes, cover letters, answers, resume text, profile fields and interview answers
-- files, only if you set `APPLYOS_FILES_DIR` and the agent uploads one from that folder
+- files and recordings that the agent uploads. The agent can pass their content directly as text or base64, even without `APPLYOS_FILES_DIR`. If you set `APPLYOS_FILES_DIR`, this server can also read them from that folder
 
 ApplyOS stores what you save in your account. If you ask for ApplyOS AI, it also sends the relevant documents to Google Gemini or to the AI provider that you connected in ApplyOS Settings.
 
-**To your agent's AI provider** (for example Anthropic or OpenAI): everything the agent reads from ApplyOS, such as your resume, contact details and job applications. That provider's privacy terms apply.
+**To your agent's AI provider** (for example Anthropic or OpenAI): the server passes what the agent reads from ApplyOS, such as your resume, contact details and job applications, to your client. Depending on the client and model you use, it may send that data to an AI provider. That provider's privacy terms apply.
 
 **To npm** (`registry.npmjs.org`): the request that downloads the package.
 
-**Stays on your computer:** the session file, which only your user account can read. The password is not stored. The server collects no analytics, does not read your files without `APPLYOS_FILES_DIR`, and never returns the demographic answers in your profile.
+**Stays on your computer:** the session file, which only your user account can read. The server does not save your password. It collects no analytics, does not read files from your disk without `APPLYOS_FILES_DIR`, and never returns the demographic answers in your profile.
 
 Nothing in this plugin sends an email or submits an application to an employer.
 

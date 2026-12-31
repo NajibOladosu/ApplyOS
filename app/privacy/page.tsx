@@ -44,7 +44,7 @@ export default function PrivacyPolicy() {
               </div>
               <h1 className="text-5xl font-bold mb-4">Privacy Policy</h1>
               <p className="text-muted-foreground">
-                Last updated: November 9, 2024
+                Last updated: December 31, 2026
               </p>
             </div>
 
@@ -117,14 +117,36 @@ export default function PrivacyPolicy() {
                 <section className="glass-effect rounded-lg p-8">
                   <h2 className="text-2xl font-bold text-primary mb-4">AI Processing</h2>
                   <p className="text-muted-foreground leading-relaxed mb-4">
-                    ApplyOS uses Google Gemini AI to analyze your documents and generate answers. When you use AI features:
+                    ApplyOS uses AI to analyze your documents, generate answers, and run interview practice. By default, ApplyOS
+                    uses Google Gemini. In Settings, you can instead connect your own API key and choose Google Gemini, Anthropic
+                    (Claude), or OpenAI for text, and Google Gemini or OpenAI for voice and transcription. When you use AI features:
                   </p>
                   <ul className="space-y-2 list-disc list-inside ml-4 text-muted-foreground">
-                    <li>Your document content is sent to Google&apos;s Gemini API for processing</li>
-                    <li>Google processes this data according to their own privacy policy</li>
+                    <li>The content each feature needs, such as document text, job and application details, profile information, questions, and answers, is sent to the API of the selected provider</li>
+                    <li>Interview recordings are sent to the selected voice provider for transcription. In live voice interviews, your browser streams microphone audio directly to that provider. If that provider is OpenAI, we also send your ApplyOS account ID as a safety identifier</li>
+                    <li>The provider processes this data according to its own terms and privacy policy. If you use your own API key, the requests are made through your account with that provider</li>
+                    <li>If you connect an API key, we store it in encrypted form and use it to test the connection and make your AI requests. You can remove it in Settings</li>
                     <li>We cache extracted text and AI-generated results in our secure database</li>
-                    <li>You can disable AI features and delete your data at any time</li>
+                    <li>You can delete your data at any time</li>
                   </ul>
+                  <div className="mt-4 space-y-4 text-muted-foreground">
+                    <h3 className="text-lg font-semibold text-foreground mb-2">Using ApplyOS With Your Own AI Agent</h3>
+                    <p className="leading-relaxed">
+                      You can connect an AI agent, such as Claude Code or Codex, to your account with the optional ApplyOS MCP
+                      server (the applyos-mcp package) or the ApplyOS plugin that includes it. The server runs on your computer
+                      and uses your own ApplyOS sign-in. When you use it:
+                    </p>
+                    <ul className="space-y-2 list-disc list-inside ml-4">
+                      <li>If you sign in with a password, the server sends your email address and password to Supabase Auth, which handles ApplyOS sign-in. You can also sign in with Google</li>
+                      <li>ApplyOS and Supabase receive a session token and the information in each tool request, such as job posts, application details, notes, cover letters, answers, resume text, profile fields, and interview answers</li>
+                      <li>The agent can upload files and recordings by passing their content directly, even if you have not given the server access to a folder. The server reads files from your disk only if you choose a folder for it, and only from that folder</li>
+                      <li>Whatever the agent reads from ApplyOS, such as your resume, contact details, salary expectations, and job applications, is passed to the agent. Depending on the agent and model you use, it may send this data to an AI provider, for example Anthropic or OpenAI. That provider&apos;s terms and privacy policy apply. This provider is separate from the one you select in ApplyOS Settings</li>
+                      <li>If the agent starts an ApplyOS AI feature, ApplyOS also sends the content that feature needs to the provider selected in Settings</li>
+                      <li>The profile tools leave out the demographic answers in your profile, and no tool returns your saved API keys</li>
+                      <li>Your session is saved unencrypted in a file on your computer that is restricted to your user account. The server does not save your password. Signing out deletes the session file</li>
+                      <li>The ApplyOS MCP server does not collect analytics. Downloading it sends a request to the npm registry</li>
+                    </ul>
+                  </div>
                 </section>
 
                 {/* Data Security */}
@@ -170,7 +192,9 @@ export default function PrivacyPolicy() {
                     <p className="leading-relaxed">ApplyOS integrates with the following third-party services:</p>
                     <ul className="space-y-2 list-disc list-inside ml-4">
                       <li><span className="font-semibold text-foreground">Supabase</span> - Database, authentication, and file storage</li>
-                      <li><span className="font-semibold text-foreground">Google Gemini AI</span> - Document analysis and answer generation</li>
+                      <li><span className="font-semibold text-foreground">Google Gemini AI</span> - Default provider for document analysis, answer generation, transcription, and voice interviews, also available with your own API key</li>
+                      <li><span className="font-semibold text-foreground">Anthropic (Claude)</span> - Text AI features, only if you connect your own API key and select it</li>
+                      <li><span className="font-semibold text-foreground">OpenAI</span> - Text AI features, transcription, and voice interviews, only if you connect your own API key and select it</li>
                       <li><span className="font-semibold text-foreground">Vercel</span> - Hosting and deployment</li>
                     </ul>
                     <p className="leading-relaxed mt-4">
