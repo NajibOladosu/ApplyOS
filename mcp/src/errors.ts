@@ -4,6 +4,7 @@ export type ErrorCode =
   | 'NOT_FOUND'
   | 'CONFLICT'
   | 'RATE_LIMITED'
+  | 'HOSTED_AI_LIMIT'
   | 'AI_UNAVAILABLE'
   | 'TIMEOUT'
   | 'NETWORK'
@@ -25,7 +26,7 @@ export class ApplyOSError extends Error {
 export const signInRequired = (reason = 'You are not signed in to ApplyOS.') =>
   new ApplyOSError(
     'AUTH_REQUIRED',
-    `${reason} Ask the user to run "applyos-mcp login" in their own terminal, then try again. Never ask for their password.`,
+    `${reason} Ask the user to run "npx -y applyos-mcp login" in their own terminal, then try again. Never ask for their password.`,
   )
 
 const SECRETS: RegExp[] = [

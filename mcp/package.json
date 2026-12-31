@@ -1,6 +1,7 @@
 {
   "name": "applyos-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
+  "mcpName": "io.github.NajibOladosu/applyos",
   "description": "MCP server for ApplyOS: applications, resumes, cover letters, application questions and interview practice from any MCP client.",
   "license": "MIT",
   "type": "module",

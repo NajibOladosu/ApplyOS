@@ -45,6 +45,18 @@ async function retryParseDocument(
       return false
     }
 
+    // The user, or their own agent, may have analyzed the document in the meantime.
+    const { data: document } = await supabaseClient
+      .from('documents')
+      .select('analysis_status')
+      .eq('id', documentId)
+      .eq('user_id', task.user_id)
+      .maybeSingle()
+    if (!document || document.analysis_status === 'success') {
+      await RetryQueueService.completeTask(task.id)
+      return true
+    }
+
     // A retry must use the billing source chosen when the task was queued.
     // Older queue rows predate source selection and belong to ApplyOS Gemini.
     const queuedSource = task.task_data.textSource ?? 'applyos'

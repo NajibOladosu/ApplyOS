@@ -10,6 +10,8 @@ import { motion } from "framer-motion"
 import { Upload, FileText, CheckCircle, X, Loader2, Wand2 } from "lucide-react"
 import { useDropzone } from "react-dropzone"
 import { AlertModal } from "@/components/modals/alert-modal"
+import { offerAgentHandoff } from "@/components/agent-handoff/store"
+import { hostedLimitFrom } from "@/lib/ai-errors"
 import {
   Dialog,
   DialogContent,
@@ -23,12 +25,14 @@ interface UploadedDocument {
   id: string
   file_name: string
   profile_ready: boolean
+  analysis_status?: string
 }
 
 export default function UploadPage() {
   const [files, setFiles] = useState<File[]>([])
   const [uploading, setUploading] = useState(false)
   const [uploaded, setUploaded] = useState(false)
+  const [waiting, setWaiting] = useState<{ documentIds: string[]; limit: unknown } | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [profilePromptOpen, setProfilePromptOpen] = useState(false)
   const [profileDocuments, setProfileDocuments] = useState<UploadedDocument[]>([])
@@ -74,8 +78,10 @@ export default function UploadPage() {
       }
 
       const result = await res.json()
-      const ready = (Array.isArray(result.documents) ? result.documents : [])
-        .filter((document: UploadedDocument) => document.profile_ready)
+      const documents: UploadedDocument[] = Array.isArray(result.documents) ? result.documents : []
+      const ready = documents.filter((document) => document.profile_ready)
+      const unread = documents.filter((document) => document.analysis_status === "pending_analysis")
+      setWaiting(unread.length > 0 ? { documentIds: unread.map((document) => document.id), limit: result.analysis } : null)
       setProfileDocuments(ready)
       setProfilePromptOpen(ready.length > 0)
       setProfileError(null)
@@ -138,8 +144,25 @@ export default function UploadPage() {
               Upload successful
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Your documents are in your library. Any extracted details are ready to use.
+              {waiting
+                ? `Your files are in your library, but ApplyOS AI is at its limit, so ${waiting.documentIds.length === 1 ? "one is" : `${waiting.documentIds.length} are`} not read yet.`
+                : "Your documents are in your library. Any extracted details are ready to use."}
             </p>
+            {waiting && hostedLimitFrom(waiting.limit) ? (
+              <div className="mt-5 rounded-xl border border-border/70 bg-card p-4 text-left">
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  Your own AI agent can read {waiting.documentIds.length === 1 ? "it" : "them"} now. You can also choose Analyze in your library later.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mt-3"
+                  onClick={() => offerAgentHandoff(waiting.limit, { kind: "document-analysis", documentIds: waiting.documentIds })}
+                >
+                  Continue with my agent
+                </Button>
+              </div>
+            ) : null}
             {profileResult ? <p role="status" className="mt-4 text-sm text-primary-strong dark:text-primary">{profileResult}</p> : null}
             <div className="mt-7 flex items-center justify-center gap-3">
               <Link
@@ -152,6 +175,7 @@ export default function UploadPage() {
                 type="button"
                 onClick={() => {
                   setUploaded(false)
+                  setWaiting(null)
                   setFiles([])
                   setProfileDocuments([])
                   setProfileResult(null)

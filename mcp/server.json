@@ -1,0 +1,41 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.NajibOladosu/applyos",
+  "title": "ApplyOS",
+  "description": "Track job applications, tailor resumes, write cover letters and practise interviews.",
+  "version": "0.1.1",
+  "websiteUrl": "https://www.applyos.io/mcp",
+  "repository": {
+    "url": "https://github.com/NajibOladosu/ApplyOS",
+    "source": "github",
+    "subfolder": "mcp"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "applyos-mcp",
+      "version": "0.1.1",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "APPLYOS_ACCESS",
+          "description": "read: only read tools. draft: also AI and exports. full: also changes saved data.",
+          "format": "string",
+          "default": "full",
+          "choices": [
+            "read",
+            "draft",
+            "full"
+          ]
+        },
+        {
+          "name": "APPLYOS_FILES_DIR",
+          "description": "One folder for uploads and exports. Off when empty.",
+          "format": "filepath"
+        }
+      ]
+    }
+  ]
+}

@@ -3,18 +3,22 @@
 import { useState } from 'react'
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
+import { offerAgentHandoff } from '@/components/agent-handoff/store'
+import { errorFromResponse } from '@/lib/ai-errors'
 import { useVoiceRecorder, formatDuration, MicrophonePermissionState } from '@/hooks/useVoiceRecorder'
 import { type AudioChunk } from '@/lib/audio/recorder'
 import { Mic, MicOff, Pause, Play, Square } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 
 interface VoiceRecorderProps {
+  sessionId: string
   onTranscriptionReceived: (transcription: string) => void
   onError?: (error: Error) => void
   disabled?: boolean
 }
 
 export function VoiceRecorder({
+  sessionId,
   onTranscriptionReceived,
   onError,
   disabled = false
@@ -22,6 +26,7 @@ export function VoiceRecorder({
   const [transcription, setTranscription] = useState('')
   const [isTranscribing, setIsTranscribing] = useState(false)
   const [audioBlobs, setAudioBlobs] = useState<Blob[]>([])
+  const [recordingKept, setRecordingKept] = useState(false)
 
   const {
     isRecording,
@@ -52,19 +57,24 @@ export function VoiceRecorder({
   const handleStart = async () => {
     setTranscription('')
     setAudioBlobs([])
+    setRecordingKept(false)
     await startRecording()
   }
 
   // Handle stop and transcribe
   const handleStopAndTranscribe = async () => {
     stopRecording()
+    await transcribe()
+  }
 
+  const transcribe = async () => {
     if (audioBlobs.length === 0) {
       onError?.(new Error('No audio recorded'))
       return
     }
 
     setIsTranscribing(true)
+    setRecordingKept(false)
 
     try {
       // Combine all audio blobs into one
@@ -95,7 +105,7 @@ export function VoiceRecorder({
       })
 
       if (!response.ok) {
-        throw new Error('Transcription failed')
+        throw await errorFromResponse(response, 'Transcription failed')
       }
 
       const data = await response.json()
@@ -103,13 +113,15 @@ export function VoiceRecorder({
 
       setTranscription(text)
       onTranscriptionReceived(text)
+      setAudioBlobs([])
 
     } catch (err) {
+      setRecordingKept(true)
+      if (offerAgentHandoff(err, { kind: 'interview-transcription', sessionId })) return
       const error = err instanceof Error ? err : new Error('Transcription failed')
       onError?.(error)
     } finally {
       setIsTranscribing(false)
-      setAudioBlobs([])
     }
   }
 
@@ -253,6 +265,15 @@ export function VoiceRecorder({
         {error && (
           <div className="text-sm text-red-600 text-center">
             {error}
+          </div>
+        )}
+
+        {recordingKept && !isRecording && !isTranscribing && (
+          <div className="flex flex-col items-center gap-2 text-center text-sm text-muted-foreground">
+            <p>Your recording was not transcribed. It stays here until you record again or leave this page.</p>
+            <Button type="button" variant="outline" size="sm" onClick={transcribe} disabled={disabled}>
+              Transcribe it again
+            </Button>
           </div>
         )}
 

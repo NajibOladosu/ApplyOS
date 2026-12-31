@@ -1,4 +1,4 @@
-import { AIConnectionError } from '@/shared/infrastructure/ai/connections'
+import { aiErrorResponse, stopsAIWork } from '@/shared/infrastructure/ai/hosted-limit'
 import { NextRequest, NextResponse } from "next/server"
 import type { GenerationConfig } from "@google/generative-ai"
 import type { JSONContent } from "@tiptap/core"
@@ -68,6 +68,7 @@ const generateStructuredJson = async (
             })
             return parseJsonObject(response)
         } catch (error) {
+            if (stopsAIWork(error)) throw error
             lastError = error
             console.warn(`[Apply Recommendations] ${operation} JSON attempt ${attempt} failed`)
         }
@@ -360,7 +361,8 @@ Return ONLY JSON in this shape:
             },
         })
     } catch (error) {
-      if (error instanceof AIConnectionError) return Response.json({ error: error.message }, { status: 503 })
+      const aiError = aiErrorResponse(error)
+      if (aiError) return aiError
         console.error("[Apply Recommendations] Error:", error)
         const message = error instanceof SyntaxError
             ? "AI returned malformed JSON. Please try again."

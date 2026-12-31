@@ -1,3 +1,5 @@
+import { aiErrorBody, aiErrorResponse } from '@/shared/infrastructure/ai/hosted-limit'
+import type { AIErrorBody } from '@/lib/ai-errors'
 import { AIConnectionError } from '@/shared/infrastructure/ai/connections'
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/shared/db/supabase/server"
@@ -69,6 +71,7 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    let aiLimit: AIErrorBody | null = null
     const createdDocuments: {
       id: string
       file_name: string
@@ -195,6 +198,7 @@ export async function POST(req: NextRequest) {
       // Now analyze with AI using the ACTUAL extracted text
       let parsed_data = null
       let analysisSaved = false
+      let analysis_status: string = docRow.analysis_status
 
       try {
         if (extractedText && extractedText.trim().length > 0) {
@@ -214,6 +218,7 @@ export async function POST(req: NextRequest) {
               console.error("Failed to update parsed_data:", updateError)
             } else {
               analysisSaved = true
+              analysis_status = "success"
             }
           }
         }
@@ -232,9 +237,12 @@ export async function POST(req: NextRequest) {
             .from("documents")
             .update({
               analysis_status: "pending_analysis",
-              analysis_error: parseError.message,
+              analysis_error: aiErrorBody(parseError)?.error ?? null,
             })
             .eq("id", docRow.id)
+
+          analysis_status = "pending_analysis"
+          aiLimit = aiErrorBody(parseError)
 
           // Queue for retry
           const retryTime = new Date(parseError.nextAvailableTime)
@@ -260,11 +268,13 @@ export async function POST(req: NextRequest) {
               analysis_error: String(parseError),
             })
             .eq("id", docRow.id)
+          analysis_status = "failed"
         }
       }
 
       createdDocuments.push({
         ...docRow,
+        analysis_status,
         parsed_data: analysisSaved ? parsed_data : docRow.parsed_data ?? null,
         profile_ready: analysisSaved && hasImportedProfileDetails(parsed_data),
       })
@@ -278,11 +288,13 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json(
-      { success: true, documents: createdDocuments },
+      // The files are stored either way; `analysis` says why some are not read yet.
+      { success: true, documents: createdDocuments, ...(aiLimit ? { analysis: aiLimit } : {}) },
       { status: 200 }
     )
   } catch (error) {
-    if (error instanceof AIConnectionError) return Response.json({ error: error.message }, { status: 503 })
+    const aiError = aiErrorResponse(error)
+    if (aiError) return aiError
     console.error("Unexpected upload error:", error)
     return NextResponse.json(
       { error: "Unexpected error while uploading documents" },

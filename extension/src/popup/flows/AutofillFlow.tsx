@@ -193,7 +193,10 @@ export function AutofillFlow({ onBack }: AutofillFlowProps) {
     // ── AI answers ──────────────────────────────────────────────────────────
 
     const generateAnswer = useCallback(
-        async (row: PlanRow, previousAnswers: Array<{ question: string; answer: string }> = []): Promise<string | null> => {
+        async (
+            row: PlanRow,
+            previousAnswers: Array<{ question: string; answer: string }> = []
+        ): Promise<{ answer: string | null; hostedLimit: boolean }> => {
             setAiBusy(row.index)
             try {
                 const response = await chrome.runtime.sendMessage({
@@ -206,9 +209,12 @@ export function AutofillFlow({ onBack }: AutofillFlowProps) {
                     setEdits((current) => ({ ...current, [row.index]: answer }))
                     setIncluded((current) => ({ ...current, [row.index]: true }))
                 } else {
-                    setError('The AI answer could not be generated. Check that you are signed in, then try again.')
+                    setError(
+                        response?.error ||
+                            'The AI answer could not be generated. Check that you are signed in, then try again.'
+                    )
                 }
-                return answer
+                return { answer, hostedLimit: response?.hostedLimit === true }
             } finally {
                 setAiBusy(null)
             }
@@ -221,7 +227,8 @@ export function AutofillFlow({ onBack }: AutofillFlowProps) {
         // application does not tell three different stories.
         const answered: Array<{ question: string; answer: string }> = []
         for (const row of openQuestions.slice(0, 6)) {
-            const answer = await generateAnswer(row, answered)
+            const { answer, hostedLimit } = await generateAnswer(row, answered)
+            if (hostedLimit) break
             if (answer) answered.push({ question: row.label, answer })
         }
     }, [openQuestions, generateAnswer])

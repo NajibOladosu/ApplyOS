@@ -148,10 +148,17 @@ export function Hero() {
           className="lg:col-span-7"
         >
           <motion.div variants={item}>
-            <span className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium text-primary-strong dark:text-primary">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
-              Live voice interviews are here
-            </span>
+            <Link
+              href="/mcp"
+              className="group inline-flex min-h-9 items-center gap-2.5 rounded-lg border border-border bg-card py-1.5 pl-1.5 pr-3 text-[13px] font-medium text-foreground transition-colors duration-200 hover:border-foreground"
+            >
+              <span className="rounded bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">New</span>
+              <span>Use ApplyOS with your own AI agent</span>
+              <ArrowRight
+                className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-1"
+                aria-hidden="true"
+              />
+            </Link>
           </motion.div>
 
           <motion.h1

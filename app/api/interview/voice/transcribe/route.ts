@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/shared/db/supabase/server'
 import { transcribeAudioWithRetry, validateAudioData, AudioProcessingError } from '@/shared/infrastructure/ai-audio'
-import { AIConnectionError } from '@/shared/infrastructure/ai/connections'
+import { aiErrorResponse } from '@/shared/infrastructure/ai/hosted-limit'
 import { rateLimitMiddleware, RATE_LIMITS } from '@/lib/middleware/rate-limit'
 import {
   MAX_AUDIO_CHUNKS,
@@ -114,16 +114,6 @@ export async function POST(request: NextRequest) {
 
     } catch (error) {
       if (error instanceof AudioProcessingError) {
-        if (error.code === 'RATE_LIMITED') {
-          return NextResponse.json(
-            { error: 'Too many requests. Please wait a moment and try again.' },
-            {
-              status: 429,
-              headers: { 'Retry-After': '60' }
-            }
-          )
-        }
-
         if (error.code === 'INVALID_AUDIO') {
           return NextResponse.json(
             { error: error.message },
@@ -136,10 +126,9 @@ export async function POST(request: NextRequest) {
     }
 
   } catch (error) {
+    const aiError = aiErrorResponse(error)
+    if (aiError) return aiError
     console.error('[Transcribe] Unexpected error:', error)
-    return NextResponse.json(
-      { error: error instanceof AIConnectionError ? error.message : 'Failed to transcribe audio' },
-      { status: error instanceof AIConnectionError ? 503 : 500 }
-    )
+    return NextResponse.json({ error: 'Failed to transcribe audio' }, { status: 500 })
   }
 }

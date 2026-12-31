@@ -3,6 +3,7 @@
  * Handles bidirectional audio streaming with Gemini 2.0 Flash
  */
 
+import { LiveQuotaError } from './errors'
 import type {
   LiveSessionConfig,
   ConnectionState,
@@ -136,6 +137,7 @@ export class GeminiLiveClient {
           // Provide detailed close reason
           let closeReason = event.reason || 'Connection closed'
           let shouldRetry = true
+          let quotaError: LiveQuotaError | null = null
 
           if (event.code === 1006) {
             closeReason = 'Abnormal closure - possibly network issue or invalid endpoint'
@@ -146,7 +148,8 @@ export class GeminiLiveClient {
             // Check if it's a quota error
             const reason = event.reason?.toLowerCase() || ''
             if (reason.includes('quota') || reason.includes('exceeded')) {
-              closeReason = `Quota exceeded: ${event.reason}`
+              quotaError = new LiveQuotaError(event.reason)
+              closeReason = quotaError.message
               shouldRetry = false // Don't retry quota errors
             } else {
               closeReason = 'Server error - Gemini API encountered an internal error'
@@ -161,7 +164,7 @@ export class GeminiLiveClient {
           this.events.onDisconnected?.()
 
           if (wasConnecting) {
-            reject(new Error(`Connection failed: ${closeReason} (code: ${event.code})`))
+            reject(quotaError ?? new Error(`Connection failed: ${closeReason} (code: ${event.code})`))
           }
 
           // Attempt reconnection if not a clean close and not a quota/auth error
@@ -170,7 +173,7 @@ export class GeminiLiveClient {
             this.attemptReconnect()
           } else if (!shouldRetry) {
             // Notify about non-retryable error
-            this.events.onError?.(new Error(closeReason))
+            this.events.onError?.(quotaError ?? new Error(closeReason))
           }
         }
       } catch (error) {

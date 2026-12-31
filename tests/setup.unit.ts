@@ -5,11 +5,10 @@ vi.mock('server-only', () => ({}))
 
 vi.stubGlobal(
   'IntersectionObserver',
-  vi.fn(() => ({
-    observe: vi.fn(),
-    unobserve: vi.fn(),
-    disconnect: vi.fn(),
-  }))
+  // Called with `new`, which arrow functions do not support.
+  vi.fn(function () {
+    return { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() }
+  })
 )
 
 Object.defineProperty(window, 'matchMedia', {

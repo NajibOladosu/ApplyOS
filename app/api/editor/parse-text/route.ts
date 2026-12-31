@@ -1,4 +1,4 @@
-import { AIConnectionError } from '@/shared/infrastructure/ai/connections'
+import { aiErrorResponse } from '@/shared/infrastructure/ai/hosted-limit'
 import { NextRequest, NextResponse } from "next/server"
 import type { GenerationConfig } from "@google/generative-ai"
 import type { JSONContent } from "@tiptap/core"
@@ -135,7 +135,9 @@ Rules:
 
         return NextResponse.json({ blocks })
     } catch (error) {
-      if (error instanceof AIConnectionError) return Response.json({ error: error.message }, { status: 503 })
+        // The plain-text layout still opens the editor; the code explains why it is unformatted.
+        const aiError = aiErrorResponse(error, { blocks: fallbackBlocks })
+        if (aiError) return aiError
         console.error("AI Parse Error:", error)
         return NextResponse.json({ blocks: fallbackBlocks }, { status: 200 })
     }

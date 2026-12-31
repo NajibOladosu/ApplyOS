@@ -3,6 +3,7 @@ import { MarketingNav } from "@/components/marketing/nav"
 import { Hero } from "@/components/marketing/hero"
 import { TrustStrip } from "@/components/marketing/trust-strip"
 import { FeaturesBento } from "@/components/marketing/bento"
+import { AgentSection } from "@/components/marketing/agent-section"
 import { HowItWorks } from "@/components/marketing/how-it-works"
 import { ExtensionSection } from "@/components/marketing/extension"
 import { FinalCta } from "@/components/marketing/final-cta"
@@ -16,6 +17,7 @@ export default function Home() {
         <Hero />
         <TrustStrip />
         <FeaturesBento />
+        <AgentSection />
         <HowItWorks />
         <ExtensionSection />
         <FinalCta />

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react"
+import { offerAgentHandoff } from "@/components/agent-handoff/store"
 import { useEditor } from "@tiptap/react"
 import type { JSONContent } from "@tiptap/react"
 import { Button } from "@/shared/ui/button"
@@ -276,11 +277,13 @@ export function ResumeEditor({
                                 headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({ extractedText }),
                             })
-                            if (res.ok) {
-                                const data = await res.json()
-                                if (Array.isArray(data.blocks) && data.blocks.length > 0) {
-                                    initialDoc = blocksToTipTap(data.blocks as EditorBlock[])
-                                }
+                            // A refused request still returns a plain line-based layout to edit.
+                            const data = await res.json().catch(() => null)
+                            if (Array.isArray(data?.blocks) && data.blocks.length > 0) {
+                                initialDoc = blocksToTipTap(data.blocks as EditorBlock[])
+                            }
+                            if (!res.ok && data?.error) {
+                                toast({ title: "Opened with basic formatting", description: data.error })
                             }
                         } catch (err) {
                             console.warn("AI parse failed:", err)
@@ -441,13 +444,17 @@ export function ResumeEditor({
                     analysisFeedback: analysis?.recommendations?.join("\n") || "",
                 }),
             })
-            const data = await res.json()
-            if (data.rewritten) {
+            const data = await res.json().catch(() => null)
+            if (!res.ok) {
+                if (offerAgentHandoff(data, { kind: "rewrite-text", documentId, resumeVersionId: currentVersionId ?? undefined })) return
+                throw new Error(data?.error || "Please try again.")
+            }
+            if (data?.rewritten) {
                 editor.chain().focus().insertContentAt({ from, to }, data.rewritten).run()
                 toast({ title: "Rewritten" })
             }
-        } catch {
-            toast({ title: "AI rewrite failed", variant: "destructive" })
+        } catch (err) {
+            toast({ title: "AI rewrite failed", description: err instanceof Error ? err.message : undefined, variant: "destructive" })
         } finally {
             setIsRewriting(false)
         }
@@ -487,7 +494,15 @@ export function ResumeEditor({
                 }),
             })
             const data = await res.json().catch(() => ({}))
-            if (!res.ok) throw new Error(data.error || "Tailored resume generation failed")
+            if (!res.ok) {
+                if (offerAgentHandoff(data, {
+                    kind: "tailor-resume", documentId, applicationId, resumeVersionId: currentVersionId ?? undefined,
+                })) {
+                    setDiffOpen(false)
+                    return
+                }
+                throw new Error(data.error || "Tailored resume generation failed")
+            }
             if (!data.contentJson || !data.report) throw new Error("AI returned no validated resume")
 
             setDiffProposed(data.contentJson as ResumeDoc)

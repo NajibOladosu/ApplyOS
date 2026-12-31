@@ -1,4 +1,4 @@
-import { AIConnectionError } from '@/shared/infrastructure/ai/connections'
+import { aiErrorResponse } from '@/shared/infrastructure/ai/hosted-limit'
 import { NextRequest, NextResponse } from "next/server"
 import { callGeminiWithFallback } from "@/shared/infrastructure/ai"
 import { createClient } from "@/shared/db/supabase/server"
@@ -113,7 +113,8 @@ export async function POST(req: NextRequest) {
 
     } catch (e) {
 
-      if (e instanceof AIConnectionError) return Response.json({ error: e.message }, { status: 503 })
+      const aiError = aiErrorResponse(e)
+      if (aiError) return aiError
         console.error('Compatibility check error:', e)
         return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
     }

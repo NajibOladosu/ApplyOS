@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { HostedAILimitError } from '@/lib/ai-errors'
 import { runApplyKit, type ApplyKitClient, type StepEvent } from '@/modules/applications/services/apply-kit'
 
 const ANALYSIS = {
@@ -106,5 +107,21 @@ describe('runApplyKit', () => {
     expect(result.analysis?.score).toBe(80)
     expect(result.coverLetter).toBeNull()
     expect(events).toContainEqual({ step: 'coverLetter', status: 'error', error: 'cl down' })
+  })
+
+  it('does not ask for a cover letter after the hosted limit stopped the analysis', async () => {
+    const limit = new HostedAILimitError('Limit reached', 600)
+    const client = makeClient({ analyzeResume: vi.fn(async () => { throw limit }) })
+    const result = await runApplyKit({ text: 'jd' }, 'doc-1', ALL, client, () => {})
+    expect(result).toMatchObject({ applicationId: 'app-1', analysis: null, coverLetter: null })
+    expect(result.limit).toBe(limit)
+    expect(client.generateCoverLetter).not.toHaveBeenCalled()
+  })
+
+  it('still writes the cover letter after another analysis failure', async () => {
+    const client = makeClient({ analyzeResume: vi.fn(async () => { throw new Error('boom') }) })
+    const result = await runApplyKit({ text: 'jd' }, 'doc-1', ALL, client, () => {})
+    expect(result.limit).toBeNull()
+    expect(result.coverLetter).toContain('Dear hiring manager')
   })
 })

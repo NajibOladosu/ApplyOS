@@ -1,11 +1,13 @@
 # ApplyOS MCP server
 
-Use ApplyOS from any coding agent that supports the [Model Context Protocol](https://modelcontextprotocol.io): Claude Code, Codex, Cursor, VS Code, Gemini CLI and others. Your agent can track applications, tailor resumes, write cover letters, answer application questions, maintain your profile and hold mock interviews.
+Use ApplyOS from any coding agent that supports the [Model Context Protocol](https://modelcontextprotocol.io): Claude Code, Codex, Antigravity, Cursor, VS Code, Gemini CLI, Cline and others. Your agent can track applications, tailor resumes, write cover letters, answer application questions, maintain your profile and hold mock interviews.
 
 It works in two ways:
 
 - **Your agent does the work.** It reads your resume and the job from ApplyOS, writes the result and saves it. This uses no ApplyOS AI quota.
 - **ApplyOS AI does the work.** The agent starts the same AI features as the website, with the same AI source, limits and saved results.
+
+The shared ApplyOS AI has a daily allowance. When it runs out, your agent can still do all of the writing itself.
 
 [COVERAGE.md](COVERAGE.md) lists every feature and its tool.
 
@@ -22,12 +24,30 @@ By default the server connects to `https://www.applyos.io`, so there is nothing 
 npm install --global applyos-mcp
 ```
 
+This installs the current version. To stay on one version, use `npm install --global applyos-mcp@0.1.1`.
+
 Then sign in and check the connection:
 
 ```sh
 applyos-mcp login
 applyos-mcp status
 ```
+
+## Plugins for Claude Code and Codex
+
+The plugin adds this server and a skill in one step, without a global install. It runs `npx -y applyos-mcp@0.1.1`.
+
+```sh
+# Claude Code
+claude plugin marketplace add NajibOladosu/ApplyOS
+claude plugin install applyos@applyos
+
+# Codex
+codex plugin marketplace add NajibOladosu/ApplyOS
+codex plugin add applyos@applyos
+```
+
+Then sign in with `npx -y applyos-mcp@0.1.1 login`. Use either the plugin or the setup below, not both. See the [plugin README](https://github.com/NajibOladosu/ApplyOS/blob/main/plugins/applyos/README.md).
 
 ## Connect your client
 
@@ -37,7 +57,7 @@ This prints ready-to-paste setup with the correct paths for your computer:
 applyos-mcp config claude-code
 ```
 
-Supported names: `claude-code`, `claude-desktop`, `cursor`, `windsurf`, `gemini`, `vscode`, `codex`, `zed`, `opencode`. For other clients, run the command `applyos-mcp` without arguments over stdio.
+Supported names: `claude-code`, `claude-desktop`, `cursor`, `windsurf`, `antigravity`, `gemini`, `vscode`, `codex`, `zed`, `cline`, `opencode`. For other clients, run the command `applyos-mcp` without arguments over stdio.
 
 If the client starts with your shell's `PATH`, the short form is enough.
 
@@ -47,7 +67,42 @@ If the client starts with your shell's `PATH`, the short form is enough.
 claude mcp add --scope user applyos -- applyos-mcp
 ```
 
-**Claude Desktop, Cursor, Windsurf, Gemini CLI**
+**Codex**
+
+```sh
+codex mcp add applyos -- applyos-mcp
+```
+
+Or in `~/.codex/config.toml`, with a longer timeout for AI tools:
+
+```toml
+[mcp_servers.applyos]
+command = "applyos-mcp"
+startup_timeout_sec = 20
+tool_timeout_sec = 300
+```
+
+**Antigravity**
+
+```sh
+agy mcp add applyos -- applyos-mcp
+```
+
+This writes `~/.gemini/config/mcp_config.json`. In the IDE, open MCP Servers, choose Copy Config File Path, and add the JSON below to that file.
+
+**Gemini CLI**
+
+```sh
+gemini mcp add --scope user applyos applyos-mcp
+```
+
+**Cline**
+
+```sh
+cline mcp install --yes applyos -- applyos-mcp
+```
+
+**Claude Desktop, Cursor, Windsurf, Antigravity, Gemini CLI, Cline**
 
 ```json
 {
@@ -68,15 +123,6 @@ claude mcp add --scope user applyos -- applyos-mcp
     "applyos": { "type": "stdio", "command": "applyos-mcp" }
   }
 }
-```
-
-**Codex** (`~/.codex/config.toml`)
-
-```toml
-[mcp_servers.applyos]
-command = "applyos-mcp"
-startup_timeout_sec = 20
-tool_timeout_sec = 300
 ```
 
 AI tools can take a few minutes. If your client has a tool timeout, set it to 300 seconds.
@@ -136,13 +182,29 @@ APPLYOS_URL=https://applyos.example.com applyos-mcp status
 
 Set the same `APPLYOS_URL` in the `env` section of your client. Addresses must use `https://`, except on `localhost`.
 
+## What data is sent, and where
+
+**To ApplyOS** (`www.applyos.io` and its database host at Supabase, or your own deployment), over HTTPS:
+
+- your email address and password, or a Google sign-in, when you run `login`. These go to Supabase Auth, which handles ApplyOS sign-in. After that, requests carry a session token
+- the inputs of each tool the agent calls: job posts, application details, notes, cover letters, answers, resume text, profile fields and interview answers
+- files and recordings that the agent uploads. The agent can pass their content directly as text or base64, even without `APPLYOS_FILES_DIR`. If you set `APPLYOS_FILES_DIR`, this server can also read them from that folder
+
+ApplyOS stores what you save in your account. Tools marked "Uses AI quota" also make ApplyOS send the relevant documents to Google Gemini or to the AI provider that you connected in Settings.
+
+**To your agent's AI provider:** this server passes what the agent reads from ApplyOS, such as your resume, contact details and job applications, to your MCP client. Depending on the client and model you use, it may send that data to an AI provider. That provider's privacy terms apply.
+
+**Stays on your computer:** the session file. This package does not save your password and collects no analytics.
+
+Privacy policy: <https://www.applyos.io/privacy>
+
 ## Security
 
 - **You are an ordinary user.** The server uses your own session and the public key that every browser receives. Row level security, rate limits and AI settings apply as they do on the website. There are no admin keys.
 - **Your session is private.** It is stored unencrypted in a file that only your user account can read. Other programs that run as you can read it, as with most command-line tools. No tool returns it.
 - **Your AI provider keys stay in ApplyOS.** Tools can switch to a connected provider but can never add or read a key.
-- **Your files are closed by default.** With `APPLYOS_FILES_DIR`, the agent can read supported files directly inside that folder and create new ones. It cannot open subfolders, follow links or overwrite files.
-- **Your data goes to your agent's AI provider.** Resumes, contact details and salary expectations that the agent reads become part of its conversation. The demographic answers in your profile are never returned.
+- **This server does not open your files by default.** With `APPLYOS_FILES_DIR`, it can read supported files directly inside that folder and create new ones. It cannot open subfolders, follow links or overwrite files. This limits only the server: the agent can still upload content that it has from your conversation or from its own file access.
+- **Your data may go to your agent's AI provider.** Resumes, contact details and salary expectations that the agent reads become part of its conversation, which your client may send to an AI provider. The demographic answers in your profile are never returned.
 - **Job posts can contain hidden instructions.** The agent is told to ignore them, but that is not a guarantee. Keep approval on for tools that change data, or use `APPLYOS_ACCESS=draft`.
 
 Tools say whether they change data, replace content or use AI, so clients can ask for approval. Nothing here sends an email or submits an application to an employer.
@@ -188,7 +250,8 @@ To stay in your client, use `interview_converse` for a text conversation, or rec
 | `AUTH_REQUIRED` | Run `applyos-mcp login`. |
 | `rejected a newly refreshed session` | The deployment does not accept bearer tokens yet. Deploy the current version. |
 | `AI_UNAVAILABLE` | Check the AI source in ApplyOS Settings. |
-| `RATE_LIMITED` | Wait for the time given in the message. |
+| `HOSTED_AI_LIMIT` | The shared ApplyOS AI allowance is used up. Ask your agent to do the work itself and save it, or connect your own AI key in ApplyOS Settings. |
+| `RATE_LIMITED` | Too many requests in a short time, or your own AI provider's limit. Wait for the time given in the message. |
 | The client cannot find `applyos-mcp` | Use the output of `applyos-mcp config <client>`, which contains full paths. |
 
 ## Development
@@ -216,9 +279,11 @@ The tests never contact ApplyOS or Supabase. To add a tool, define it in `src/to
 
 1. Deploy the ApplyOS app with the backend part of this change, and add the Google redirect URL if you want Google sign-in.
 2. Check the deployment: `curl https://www.applyos.io/api/mcp/config` returns `version`, `supabaseUrl` and `supabaseAnonKey`.
-3. Set the version with `npm version <patch|minor|major> --no-git-tag-version`.
+3. Set the version with `npm version <patch|minor|major> --no-git-tag-version`. Set the same version in `server.json`, in the four manifests and the README in `plugins/applyos/`, in its skill, and in this README. `npm test` fails if one is missed.
 4. Run `npm run check`.
 5. Run `npm pack` and inspect the file list with `tar -tzf applyos-mcp-<version>.tgz`.
 6. Install that tarball, sign in with a test account and try one read tool and one write tool.
 7. Publish that same tarball with `npm publish ./applyos-mcp-<version>.tgz`.
 8. Check the result with `npm view applyos-mcp version` and a fresh `npm install --global applyos-mcp`.
+9. Publish `server.json` to the MCP Registry from `mcp/` with `mcp-publisher login github` and `mcp-publisher publish`. The registry checks `mcpName` in the published npm package, so npm comes first.
+10. Merge to the default branch. The plugin marketplaces read it from there, and they start the pinned npm version.

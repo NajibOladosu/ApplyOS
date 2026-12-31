@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
+import { offerAgentHandoff } from "@/components/agent-handoff/store"
 import Link from "next/link"
 import {
   Briefcase,
@@ -133,10 +134,7 @@ export function ApplyKitScreen() {
         (e) => {
           if (e.step === "job") {
             setJobStatus(e.status)
-            if (e.status === "error") {
-              jobErrored = true
-              toast({ title: "Couldn't read the job", description: e.error, variant: "destructive" })
-            }
+            if (e.status === "error") jobErrored = true
           }
           if (e.step === "analysis") setAnalysisStatus(e.status)
           if (e.step === "coverLetter") setCoverStatus(e.status)
@@ -147,10 +145,20 @@ export function ApplyKitScreen() {
       setJobCompany(result.job.company)
       setAnalysis(result.analysis)
       setCoverLetter(result.coverLetter)
+      offerAgentHandoff(result.limit, {
+        kind: "apply-kit",
+        applicationId: result.applicationId,
+        documentId,
+        jobFit: wantAnalysis && !result.analysis,
+        coverLetter: wantCoverLetter && !result.coverLetter,
+      })
     } catch (e) {
-      if (!jobErrored) {
-        toast({ title: "Something went wrong", description: e instanceof Error ? e.message : undefined, variant: "destructive" })
-      }
+      if (offerAgentHandoff(e, { kind: "new-application", documentId })) return
+      toast({
+        title: jobErrored ? "Couldn't read the job" : "Something went wrong",
+        description: e instanceof Error ? e.message : undefined,
+        variant: "destructive",
+      })
     } finally {
       setRunning(false)
     }
@@ -165,6 +173,7 @@ export function ApplyKitScreen() {
       setAnalysisStatus("done")
     } catch (e) {
       setAnalysisStatus("error")
+      if (offerAgentHandoff(e, { kind: "job-fit", applicationId, documentId })) return
       toast({ title: "Analysis retry failed", description: e instanceof Error ? e.message : undefined, variant: "destructive" })
     }
   }
@@ -178,6 +187,7 @@ export function ApplyKitScreen() {
       setCoverStatus("done")
     } catch (e) {
       setCoverStatus("error")
+      if (offerAgentHandoff(e, { kind: "cover-letter", applicationId })) return
       toast({ title: "Cover letter retry failed", description: e instanceof Error ? e.message : undefined, variant: "destructive" })
     }
   }

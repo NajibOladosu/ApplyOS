@@ -1,4 +1,5 @@
-import { AIConnectionError, withAIUser } from '@/shared/infrastructure/ai/connections'
+import { aiErrorResponse } from '@/shared/infrastructure/ai/hosted-limit'
+import { withAIUser } from '@/shared/infrastructure/ai/connections'
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/shared/db/supabase/server"
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
@@ -219,7 +220,8 @@ export async function POST(req: NextRequest) {
         console.log("Question updated:", saved.id)
         updatedQuestions.push(saved)
       } catch (error) {
-        if (error instanceof AIConnectionError) return Response.json({ error: error.message }, { status: 503 })
+        const aiError = aiErrorResponse(error)
+        if (aiError) return aiError
         console.error("Error regenerating single answer:", {
           questionId,
           message: error instanceof Error ? error.message : String(error),
@@ -257,7 +259,9 @@ export async function POST(req: NextRequest) {
           updatedQuestions.push(saved)
           answeredPairs.push({ question: q.question_text, answer })
         } catch (error) {
-          if (error instanceof AIConnectionError) return Response.json({ error: error.message }, { status: 503 })
+          // Every later question would fail the same way. Report what was already saved.
+          const aiError = aiErrorResponse(error, { questions: updatedQuestions })
+          if (aiError) return aiError
           console.error("Error regenerating answer for question:", q.id, {
             message: error instanceof Error ? error.message : String(error),
             error
@@ -282,7 +286,8 @@ export async function POST(req: NextRequest) {
       { status: 200 }
     )
   } catch (error) {
-    if (error instanceof AIConnectionError) return Response.json({ error: error.message }, { status: 503 })
+    const aiError = aiErrorResponse(error)
+    if (aiError) return aiError
     console.error("Unexpected regenerate error:", error)
     return NextResponse.json(
       { error: "Unexpected error while regenerating answers" },

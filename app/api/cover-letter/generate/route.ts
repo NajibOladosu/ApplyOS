@@ -1,4 +1,5 @@
-import { AIConnectionError, withAIUser } from '@/shared/infrastructure/ai/connections'
+import { aiErrorResponse } from '@/shared/infrastructure/ai/hosted-limit'
+import { withAIUser } from '@/shared/infrastructure/ai/connections'
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/shared/db/supabase/server"
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
@@ -205,7 +206,8 @@ export async function POST(req: NextRequest) {
         { status: 200 }
       )
     } catch (error) {
-      if (error instanceof AIConnectionError) return Response.json({ error: error.message }, { status: 503 })
+      const aiError = aiErrorResponse(error)
+      if (aiError) return aiError
       console.error("Error generating cover letter:", {
         applicationId,
         message: error instanceof Error ? error.message : String(error),
@@ -217,7 +219,8 @@ export async function POST(req: NextRequest) {
       )
     }
   } catch (error) {
-    if (error instanceof AIConnectionError) return Response.json({ error: error.message }, { status: 503 })
+    const aiError = aiErrorResponse(error)
+    if (aiError) return aiError
     console.error("Unexpected generate cover letter error:", error)
     return NextResponse.json(
       { error: "Unexpected error while generating cover letter" },

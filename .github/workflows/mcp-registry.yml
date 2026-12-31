@@ -1,0 +1,53 @@
+name: Publish to MCP Registry
+
+# Publishes mcp/server.json to the official MCP Registry. The npm package version
+# it names must already be on npm: this workflow never publishes to npm.
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/mcp-registry.yml
+      - mcp/server.json
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: mcp-registry-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'NajibOladosu/ApplyOS' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC login to the MCP Registry
+    env:
+      # Update the version and checksum together.
+      MCP_PUBLISHER_VERSION: v1.8.63
+      MCP_PUBLISHER_SHA256: f941fe70294f400d98705b584c889d68172409eca22b392cc1e0a59eaf2ae043
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install mcp-publisher
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/mcp-publisher.tar.gz"
+          bin_dir="$RUNNER_TEMP/mcp-publisher-bin"
+          curl --fail --location --silent --show-error --retry 3 --output "$archive" \
+            "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz"
+          echo "${MCP_PUBLISHER_SHA256}  ${archive}" | sha256sum --check --strict
+          mkdir -p "$bin_dir"
+          tar -xzf "$archive" -C "$bin_dir" mcp-publisher
+          echo "$bin_dir" >> "$GITHUB_PATH"
+      - name: Validate server.json
+        run: mcp-publisher validate mcp/server.json --offline
+      - name: Wait for the npm version
+        run: mcp-publisher wait-for-npm --timeout 5m mcp/server.json
+      - name: Log in with GitHub OIDC
+        run: mcp-publisher login github-oidc
+      - name: Publish to the MCP Registry
+        run: mcp-publisher publish --skip-existing mcp/server.json

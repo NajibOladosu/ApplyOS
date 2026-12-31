@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "applyos",
+  "displayName": "ApplyOS",
+  "version": "0.1.1",
+  "description": "Work on your ApplyOS job applications with your own agent: job fit, resumes, cover letters, questions and interview practice.",
+  "author": {
+    "name": "ApplyOS",
+    "url": "https://www.applyos.io"
+  },
+  "homepage": "https://www.applyos.io/mcp",
+  "repository": "https://github.com/NajibOladosu/ApplyOS",
+  "license": "MIT",
+  "keywords": [
+    "applyos",
+    "job-search",
+    "resume",
+    "cover-letter",
+    "interview"
+  ],
+  "icon": "./assets/applyos-mcp.png",
+  "documentationUrl": "https://www.applyos.io/mcp",
+  "supportUrl": "https://github.com/NajibOladosu/ApplyOS/issues",
+  "privacyPolicyUrl": "https://www.applyos.io/privacy",
+  "termsOfServiceUrl": "https://www.applyos.io/terms",
+  "network": {
+    "hosts": [
+      "www.applyos.io",
+      "*.supabase.co",
+      "registry.npmjs.org"
+    ]
+  }
+}

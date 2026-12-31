@@ -1,8 +1,8 @@
-import { AIConnectionError, isAIConfigured } from '@/shared/infrastructure/ai/connections'
+import { aiErrorResponse } from '@/shared/infrastructure/ai/hosted-limit'
+import { isAIConfigured } from '@/shared/infrastructure/ai/connections'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/shared/db/supabase/server'
 import { callGeminiWithFallback } from '@/shared/infrastructure/ai'
-import { AIRateLimitError } from '@/shared/infrastructure/ai/model-manager'
 import { rateLimitMiddleware, RATE_LIMITS } from '@/lib/middleware/rate-limit'
 import { fetchPublicUrl, isPublicHttpUrl } from '@/lib/security/url-validator'
 import { htmlToText } from '@/lib/parsing/html-to-text'
@@ -265,14 +265,8 @@ Extract ALL the open-ended questions found on this page:`
         questions: validQuestions,
       })
     } catch (error) {
-      if (error instanceof AIConnectionError) return Response.json({ error: error.message }, { status: 503 })
-      if (error instanceof AIRateLimitError) {
-        const retryAfter = Math.max(1, Math.ceil((error.nextAvailableTime - Date.now()) / 1000))
-        return NextResponse.json(
-          { error: error.message, retryAfter, questions: [] },
-          { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-        )
-      }
+      const aiError = aiErrorResponse(error, { questions: [] })
+      if (aiError) return aiError
       console.error('Error extracting questions with AI:', error)
       return NextResponse.json(
         {
@@ -283,7 +277,8 @@ Extract ALL the open-ended questions found on this page:`
       )
     }
   } catch (error) {
-    if (error instanceof AIConnectionError) return Response.json({ error: error.message }, { status: 503 })
+    const aiError = aiErrorResponse(error)
+    if (aiError) return aiError
     console.error('Unexpected error in extract-from-url:', error)
     return NextResponse.json(
       { error: 'Internal server error' },

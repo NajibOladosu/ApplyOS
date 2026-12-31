@@ -8,6 +8,7 @@ import { AIConnectionError, isAIConfigured, resolveAISource } from '@/shared/inf
 import { generateUserText } from '@/shared/infrastructure/ai/providers'
 import type { GenerationConfig } from '@google/generative-ai'
 import { classifyError, logAICall } from '@/shared/infrastructure/ai/telemetry'
+import { retryAfterSeconds } from '@/shared/infrastructure/ai/retry-after'
 import {
   applyAIWritingStyle,
   sanitizeAIGeneratedText,
@@ -41,22 +42,8 @@ const GENERATION_CONFIGS = {
   },
 } as const
 
-/**
- * Extract retry-after header value from error response
- */
-function getRetryAfterFromError(error: unknown, status: number | null): string | null {
-  if (!error || typeof error !== 'object') return null
-
-  const headers = (error as { headers?: Record<string, string> }).headers
-  if (headers?.['retry-after']) {
-    return headers['retry-after']
-  }
-
-  if (status === 503) return '120'
-  if (status === 429) return '60'
-
-  return null
-}
+/** A limit clearing within this window is waited out; anything longer is reported at once. */
+const MAX_LIMIT_WAIT_MS = 5_000
 
 /**
  * Helper to call Gemini with fallback logic and token optimization
@@ -65,7 +52,7 @@ function getRetryAfterFromError(error: unknown, status: number | null): string |
  * - Automatic model fallback when rate limited or on 5xx
  * - 4xx errors fail fast (non-retryable)
  * - Token-optimized generation configs per complexity
- * - Queue integration when all models are exhausted
+ * - Fails fast with AIRateLimitError when every model in the tier is limited
  * - Structured JSON telemetry per call
  */
 interface GeminiCallOptions {
@@ -98,6 +85,7 @@ export async function callGeminiWithFallback(
   let lastError: Error | null = null
   let attemptCount = 0
   let retries = 0
+  let waited = false
   const maxAttempts = 10
 
   while (attemptCount < maxAttempts) {
@@ -105,13 +93,14 @@ export async function callGeminiWithFallback(
     const model = ModelManager.getAvailableModel(complexity)
 
     if (!model) {
-      const nextAvailableTime = ModelManager.getNextAvailableTime()
-      const now = Date.now()
-      const waitSeconds = Math.ceil((nextAvailableTime - now) / 1000)
+      const limit = ModelManager.getTierLimit(complexity)
+      if (!limit) break
 
-      if (waitSeconds <= 120) {
-        console.log(`[AI] All models rate limited. Waiting ${waitSeconds}s for next available...`)
-        await new Promise(resolve => setTimeout(resolve, Math.min(waitSeconds * 1000, 10000)))
+      // Only a limit that is about to clear is worth holding the request open for, and only once.
+      const waitMs = limit.nextAvailableTime - Date.now()
+      if (!waited && waitMs <= MAX_LIMIT_WAIT_MS) {
+        waited = true
+        await new Promise(resolve => setTimeout(resolve, Math.max(waitMs, 0)))
         continue
       }
 
@@ -127,15 +116,11 @@ export async function callGeminiWithFallback(
         fallback_path: fallbackPath,
         status: 'rate_limited',
         error_class: 'AIRateLimitError',
-        error_message: 'all models rate limited',
+        error_message: `all models limited (${limit.reason})`,
         prompt_chars: requestPrompt.length,
       })
 
-      throw new AIRateLimitError(
-        nextAvailableTime,
-        true,
-        `All AI models are currently rate limited due to high demand. Your request has been queued and will be processed in about ${waitSeconds} seconds.`
-      )
+      throw new AIRateLimitError(limit.nextAvailableTime, true, undefined, limit.reason)
     }
 
     fallbackPath.push(model)
@@ -179,8 +164,8 @@ export async function callGeminiWithFallback(
       console.error(`[AI] Error with model ${model} (${classified.category}, status=${classified.status}):`, classified.message)
 
       if (classified.category === 'rate_limit') {
-        const retryAfter = getRetryAfterFromError(error, classified.status)
-        ModelManager.markModelRateLimited(model, retryAfter, classified.message)
+        const reason = classified.limit ?? 'quota'
+        ModelManager.markModelRateLimited(model, retryAfterSeconds(error, reason), classified.message, reason)
         retries++
         console.warn(`[AI] Model ${model} hit rate limit, trying fallback...`)
         continue
@@ -305,7 +290,7 @@ Answer (write as if you are the candidate):`
       throw error // Re-throw rate limit errors to be handled by caller
     }
     console.error('Error generating answer:', error)
-    return 'Error generating answer. Please try again.'
+    throw new Error('Failed to generate the answer. Please try again.')
   }
 }
 
@@ -371,7 +356,7 @@ Cover Letter (write as if you are the candidate):`
       throw error // Re-throw rate limit errors to be handled by caller
     }
     console.error('Error generating cover letter:', error)
-    return 'Error generating cover letter. Please try again.'
+    throw new Error('Failed to generate the cover letter. Please try again.')
   }
 }
 

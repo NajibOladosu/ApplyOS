@@ -65,7 +65,8 @@ export async function fillFieldFromContextMenu(): Promise<void> {
 
         // The engine does not know this question — fetch an AI answer and
         // write it into the same field.
-        const answer = await fetchAiAnswer(first.label ?? '', await pageContextText(send))
+        const { answer, error, hostedLimit } = await fetchAiAnswer(first.label ?? '', await pageContextText(send))
+        if (hostedLimit) await notifyHostedLimit(error)
         if (!answer) return
 
         await send({ type: 'AUTOFILL_FILL_CONTEXT', profile, answer })
@@ -109,7 +110,11 @@ export async function fillFormFromCommand(): Promise<void> {
             const pageText = await pageContextText(send)
             const answered: Array<{ question: string; answer: string }> = []
             for (const row of openEnded) {
-                const answer = await fetchAiAnswer(row.label, pageText, answered)
+                const { answer, error, hostedLimit } = await fetchAiAnswer(row.label, pageText, answered)
+                if (hostedLimit) {
+                    await notifyHostedLimit(error)
+                    break
+                }
                 if (!answer) continue
                 answered.push({ question: row.label, answer })
                 await send({ type: 'AUTOFILL_FIELD', index: row.index, value: answer })
@@ -170,18 +175,26 @@ async function notifyCaptureResult(result: { id: string; created: boolean } | nu
 // AI answer proxy (content scripts cannot reach the session or the API)
 // ---------------------------------------------------------------------------
 
+interface AiAnswer {
+    answer: string | null
+    /** Why the server refused, in words meant for the user. */
+    error?: string
+    /** ApplyOS's shared AI allowance is used up, so further requests would fail too. */
+    hostedLimit?: boolean
+}
+
 async function fetchAiAnswer(
     question: string,
     jobDescription: string | undefined,
     previousAnswers?: Array<{ question: string; answer: string }>
-): Promise<string | null> {
-    if (!question.trim()) return null
+): Promise<AiAnswer> {
+    if (!question.trim()) return { answer: null }
 
     const session = await getStoredSession()
-    if (!session?.access_token) return null
+    if (!session?.access_token) return { answer: null }
 
     const base = await getAppBaseUrl()
-    if (!base) return null
+    if (!base) return { answer: null }
 
     try {
         const response = await fetch(`${base}/api/extension/answer`, {
@@ -192,12 +205,26 @@ async function fetchAiAnswer(
             },
             body: JSON.stringify({ question, jobDescription, previousAnswers }),
         })
-        if (!response.ok) return null
-        const data = (await response.json()) as { answer?: string }
-        return data.answer?.trim() || null
+        const data = (await response.json().catch(() => null)) as
+            { answer?: string; error?: string; code?: string } | null
+        if (!response.ok) {
+            return { answer: null, error: data?.error, hostedLimit: data?.code === 'HOSTED_AI_LIMIT' }
+        }
+        return { answer: data?.answer?.trim() || null }
     } catch {
-        return null
+        return { answer: null }
     }
+}
+
+/** Shortcuts have no open popup, so the shared AI limit is explained in a notification. */
+async function notifyHostedLimit(message?: string): Promise<void> {
+    await chrome.notifications.create('applyos:ai-limit', {
+        type: 'basic',
+        iconUrl: chrome.runtime.getURL('icons/icon-128.png'),
+        title: 'ApplyOS AI is at its limit',
+        message: message ?? 'Try again later, or continue with your own AI agent (applyos.io/mcp).',
+        contextMessage: 'ApplyOS',
+    })
 }
 
 /**
@@ -208,9 +235,8 @@ export async function proxyAiAnswer(
     question: string,
     jobDescription?: string,
     previousAnswers?: Array<{ question: string; answer: string }>
-): Promise<{ answer: string | null }> {
-    const answer = await fetchAiAnswer(question, jobDescription, previousAnswers)
-    return { answer }
+): Promise<AiAnswer> {
+    return fetchAiAnswer(question, jobDescription, previousAnswers)
 }
 
 /**

@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { offerAgentHandoff } from "@/components/agent-handoff/store"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { Card, CardContent } from "@/shared/ui/card"
 import { Button } from "@/shared/ui/button"
@@ -50,6 +51,12 @@ const ANALYSIS_STATUS = {
     pill: "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400",
     icon: Clock3,
     spin: "animate-spin",
+  },
+  pending_analysis: {
+    label: "Waiting for AI",
+    pill: "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+    icon: Clock3,
+    spin: "",
   },
   failed: {
     label: "Failed",
@@ -157,6 +164,7 @@ export default function DocumentsPage() {
       const payload = await res.json().catch(() => ({}))
 
       if (!res.ok) {
+        if (offerAgentHandoff(payload, { kind: "document-analysis", documentIds: [doc.id] })) return
         console.error("Analyze error:", payload)
         toast({
           title: "Analyze failed",
@@ -217,6 +225,7 @@ export default function DocumentsPage() {
       const payload = await res.json().catch(() => ({}))
 
       if (!res.ok) {
+        if (offerAgentHandoff(payload, { kind: "document-report", documentId: doc.id })) return
         console.error("Report error:", payload)
         toast({
           title: "Report generation failed",
@@ -272,7 +281,7 @@ export default function DocumentsPage() {
     if (docFilter === "all") return true
     if (docFilter === "analyzed") return doc.analysis_status === "success"
     if (docFilter === "attention")
-      return doc.analysis_status === "failed" || doc.analysis_status === "not_analyzed" || doc.analysis_status === "pending"
+      return doc.analysis_status !== "success"
     return true
   })
 

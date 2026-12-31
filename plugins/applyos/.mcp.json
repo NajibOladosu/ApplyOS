@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "applyos": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "applyos-mcp@0.1.1"
+      ]
+    }
+  }
+}
